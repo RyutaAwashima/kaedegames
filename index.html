@@ -521,7 +521,7 @@
         const deltaX = locked ? event.movementX : event.clientX - previousPointer[0];
         const deltaY = locked ? event.movementY : event.clientY - previousPointer[1];
         if (!locked) previousPointer = [event.clientX, event.clientY];
-        cameraYaw += deltaX * 0.006;
+        cameraYaw += deltaX * 0.006 * (firstPerson ? -1 : 1);
         cameraPitch = Math.max(-0.05, Math.min(1.05, cameraPitch - deltaY * 0.004));
       });
       canvas.addEventListener("pointerup", () => { dragging = false; });
