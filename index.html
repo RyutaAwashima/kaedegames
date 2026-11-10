@@ -92,10 +92,187 @@
       box-shadow: 0 0 12px #c9ef7480;
     }
 
+    .session-status {
+      position: fixed;
+      top: 76px;
+      left: 32px;
+      max-width: min(650px, calc(100vw - 64px));
+      color: #d6e0d9;
+      font-size: 11px;
+      line-height: 1.7;
+      pointer-events: none;
+    }
+
+    .session-status strong {
+      color: #d5f17e;
+      font-weight: 650;
+    }
+
+    .interaction-guide {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border: 1px solid #d5f17e66;
+      border-radius: 12px;
+      background: #142126e8;
+      box-shadow: 0 12px 40px #0610124d;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .interaction-guide[hidden] { display: none; }
+
+    .seating-guide {
+      position: fixed;
+      bottom: 28px;
+      left: 24px;
+      max-width: min(440px, calc(100vw - 48px));
+      padding: 12px 16px;
+      border: 1px solid #d5f17e66;
+      border-radius: 12px;
+      background: #142126e8;
+      color: #d5f17e;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .seating-guide[hidden] { display: none; }
+
+    .customer-bubble {
+      position: fixed;
+      z-index: 1;
+      padding: 8px 13px;
+      border: 1px solid #d5f17e;
+      border-radius: 12px;
+      background: #142126ed;
+      color: #d5f17e;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+    }
+
+    .customer-bubble[hidden] { display: none; }
+
+    .customer-bubble::after {
+      position: absolute;
+      bottom: -6px;
+      left: calc(50% - 5px);
+      width: 9px;
+      height: 9px;
+      border-right: 1px solid #d5f17e;
+      border-bottom: 1px solid #d5f17e;
+      background: #142126;
+      transform: rotate(45deg);
+      content: "";
+    }
+
+    .crosshair {
+      position: fixed;
+      z-index: 1;
+      top: 50%;
+      left: 50%;
+      display: grid;
+      width: 18px;
+      height: 18px;
+      place-items: center;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .crosshair[hidden] { display: none; }
+
+    .crosshair::before,
+    .crosshair::after {
+      position: absolute;
+      display: block;
+      border-radius: 2px;
+      background: #f5f7ed;
+      box-shadow: 0 1px 3px #101b20, 0 0 1px #101b20;
+      content: "";
+    }
+
+    .crosshair::before {
+      width: 2px;
+      height: 18px;
+    }
+
+    .crosshair::after {
+      width: 18px;
+      height: 2px;
+    }
+
+    .crosshair span {
+      z-index: 1;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #d5f17e;
+      box-shadow: 0 0 2px #101b20;
+    }
+
+    .game-overlay {
+      position: fixed;
+      z-index: 4;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #101b20a8;
+      backdrop-filter: blur(5px);
+    }
+
+    .game-overlay[hidden] { display: none; }
+
+    .overlay-card {
+      width: min(390px, 100%);
+      padding: 32px;
+      border: 1px solid #d9e8d133;
+      border-radius: 18px;
+      background: #142126f2;
+      box-shadow: 0 20px 70px #06101280;
+      text-align: center;
+    }
+
+    .overlay-card h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: .08em;
+    }
+
+    .overlay-card p {
+      margin: 12px 0 24px;
+      color: #9aaca7;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+
+    .overlay-button {
+      min-width: 150px;
+      padding: 11px 20px;
+      border: 1px solid #d5f17e88;
+      border-radius: 8px;
+      background: #d5f17e;
+      color: #17211b;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .overlay-button:hover { background: #e0fa91; }
+    .overlay-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
     .help {
       position: fixed;
+      z-index: 2;
       right: 32px;
-      bottom: 30px;
+      bottom: 78px;
       width: min(292px, calc(100vw - 40px));
       padding: 18px 19px 16px;
       border: 1px solid #d9e8d31f;
@@ -105,6 +282,26 @@
       backdrop-filter: blur(14px);
       pointer-events: auto;
     }
+
+    .help[hidden] { display: none; }
+
+    .help-toggle {
+      position: fixed;
+      z-index: 2;
+      right: 32px;
+      bottom: 24px;
+      padding: 9px 13px;
+      border: 1px solid #d5f17e66;
+      border-radius: 8px;
+      background: #142126e8;
+      color: #d5f17e;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .help-toggle:hover { background: #d5f17e24; }
+    .help-toggle:focus-visible { outline: 2px solid #d5f17e; outline-offset: 2px; }
 
     .help-title {
       margin: 0 0 13px;
@@ -177,7 +374,9 @@
     @media (max-width: 600px) {
       .topbar { top: 20px; left: 18px; }
       .status { top: 24px; right: 18px; }
-      .help { right: 16px; bottom: 16px; }
+      .help { right: 16px; bottom: 68px; }
+      .help-toggle { right: 16px; bottom: 16px; }
+      .seating-guide { bottom: 72px; }
     }
   </style>
 </head>
@@ -193,8 +392,27 @@
   </header>
 
   <div class="status"><span class="status-dot"></span><span id="pointer-status">CLICK TO LOCK · READY</span></div>
+  <div class="session-status" aria-live="polite">
+    営業状態: <strong id="session-phase">準備中</strong><br>
+    <span id="session-message">ゲームを開始してください</span>
+  </div>
+  <div class="crosshair" id="crosshair" aria-hidden="true" hidden><span></span></div>
+  <div class="interaction-guide" id="interaction-guide" aria-live="polite" hidden>
+    <span id="interaction-label"></span>
+  </div>
+  <div class="seating-guide" id="seating-guide" role="status" hidden></div>
+  <div class="customer-bubble" id="customer-bubble" hidden>案内待ち</div>
 
-  <aside class="help" aria-label="操作方法">
+  <section class="game-overlay" id="game-overlay" aria-labelledby="overlay-title">
+    <div class="overlay-card">
+      <h1 id="overlay-title">KAEDE DINING</h1>
+      <p id="overlay-description">Eキーで案内・注文受付・料理の受け取り・配膳を行います。厨房で調理された料理を、指定のテーブルへ運びましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。</p>
+      <button class="overlay-button" id="overlay-button" type="button">ゲーム開始</button>
+    </div>
+  </section>
+
+  <button class="help-toggle" id="help-toggle" type="button" aria-expanded="false" aria-controls="help-panel">操作説明を開く</button>
+  <aside class="help" id="help-panel" aria-label="操作方法" hidden>
     <p class="help-title">CONTROLS</p>
     <div class="control">
       <span>視点切替 <kbd>V</kbd></span>
@@ -206,6 +424,10 @@
     </div>
     <div class="control"><span>視点を回す</span><kbd>マウス移動</kbd></div>
     <div class="control"><span>カメラ距離（三人称）</span><kbd>ホイール</kbd></div>
+    <div class="control"><span>状態確認</span><span>カーソルを合わせる</span></div>
+    <div class="control"><span>案内受付／テーブルへ案内</span><kbd>E</kbd></div>
+    <div class="control"><span>注文／料理受取／配膳</span><kbd>E</kbd></div>
+    <div class="control"><span>一時停止／再開</span><kbd>P</kbd></div>
     <p class="hint" id="view-hint">画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動してください。</p>
   </aside>
 
@@ -480,13 +702,45 @@
       }
 
       const player = { x: 0, z: 0, yaw: 0 };
+      const gameData = {
+        business: { phase: "preparing", service: "lunch", elapsed: 0, revenue: 0 },
+        tables: [-8, 8].flatMap(x => [-7, 0, 7].map((z, index) => ({
+          id: `${x < 0 ? "L" : "R"}${index + 1}`,
+          x,
+          z,
+          state: "available",
+          customerId: null,
+        }))),
+        kitchen: { id: "kitchen", x: 0, z: -10.25 },
+        customers: [],
+        orders: [],
+        carriedOrderId: null,
+        seating: { customerId: null, nextArrival: 0 },
+      };
       const keys = new Set();
       const pointerStatus = document.querySelector("#pointer-status");
       const modeToggle = document.querySelector("#mode-toggle");
+      const helpToggle = document.querySelector("#help-toggle");
+      const helpPanel = document.querySelector("#help-panel");
       const viewHint = document.querySelector("#view-hint");
+      const sessionPhase = document.querySelector("#session-phase");
+      const sessionMessage = document.querySelector("#session-message");
+      const crosshair = document.querySelector("#crosshair");
+      const interactionGuide = document.querySelector("#interaction-guide");
+      const interactionLabel = document.querySelector("#interaction-label");
+      const seatingGuide = document.querySelector("#seating-guide");
+      const customerBubble = document.querySelector("#customer-bubble");
+      const customerBubbles = new Map();
+      const gameOverlay = document.querySelector("#game-overlay");
+      const overlayTitle = document.querySelector("#overlay-title");
+      const overlayDescription = document.querySelector("#overlay-description");
+      const overlayButton = document.querySelector("#overlay-button");
       pointerStatus.textContent = location.protocol === "file:"
         ? "USE LOCALHOST FOR MOUSE LOCK"
         : "CLICK TO LOCK · READY";
+      let gameState = "ready";
+      let hoverPointer = null;
+      let hoveredTarget = null;
       let cameraYaw = 0;
       let cameraPitch = 0.28;
       let cameraDistance = 11;
@@ -495,6 +749,9 @@
       let firstPerson = false;
       let animationTime = 0;
       let previousFrame = 0;
+      let entranceOpen = 0;
+      let seatingNotice = "";
+      let seatingNoticeUntil = 0;
       const springCamera = {
         position: [0, 1.15 + 11 * Math.sin(0.28), 11 * Math.cos(0.28)],
         positionVelocity: [0, 0, 0],
@@ -503,6 +760,23 @@
       };
 
       window.addEventListener("keydown", event => {
+        if (event.code === "KeyP" && !event.repeat) {
+          setGameState(gameState === "running" ? "paused" : "running");
+          return;
+        }
+        if (event.code === "Escape" && gameState === "running") {
+          setGameState("paused");
+          return;
+        }
+        if (gameState !== "running") return;
+        if (event.code === "KeyE" && !event.repeat) {
+          handleServiceAction();
+          return;
+        }
+        if (event.code === "KeyH" && !event.repeat) {
+          toggleHelpPanel();
+          return;
+        }
         if (event.code === "KeyV" && !event.repeat) {
           firstPerson = !firstPerson;
           updateViewControls();
@@ -523,13 +797,15 @@
       });
       document.addEventListener("pointermove", event => {
         const locked = document.pointerLockElement === canvas;
-        if (!locked && !dragging) return;
+        hoverPointer = event.target === canvas ? [event.clientX, event.clientY] : null;
+        if (gameState !== "running" || (!locked && !dragging)) return;
         const deltaX = locked ? event.movementX : event.clientX - previousPointer[0];
         const deltaY = locked ? event.movementY : event.clientY - previousPointer[1];
         if (!locked) previousPointer = [event.clientX, event.clientY];
         cameraYaw += deltaX * 0.0045 * (firstPerson ? -1 : 1);
-        cameraPitch = Math.max(-0.05, Math.min(1.05, cameraPitch - deltaY * 0.003));
+        cameraPitch = Math.max(firstPerson ? -1.35 : -0.05, Math.min(1.05, cameraPitch - deltaY * 0.003));
       });
+      canvas.addEventListener("pointerleave", () => { hoverPointer = null; });
       canvas.addEventListener("pointerup", () => { dragging = false; });
       canvas.addEventListener("pointercancel", () => { dragging = false; });
       canvas.addEventListener("click", () => {
@@ -560,25 +836,376 @@
           ? "MOUSE LOCKED · ESC TO RELEASE"
           : location.protocol === "file:" ? "USE LOCALHOST FOR MOUSE LOCK" : "CLICK TO LOCK · READY";
         if (!locked) keys.clear();
+        if (!locked && gameState === "running") setGameState("paused");
       });
       modeToggle.addEventListener("click", () => {
         firstPerson = !firstPerson;
         updateViewControls();
       });
+      helpToggle.addEventListener("click", toggleHelpPanel);
+      overlayButton.addEventListener("click", () => {
+        setGameState("running");
+        canvas.focus();
+      });
       canvas.addEventListener("wheel", event => {
         event.preventDefault();
-        if (!firstPerson) {
+        if (gameState === "running" && !firstPerson) {
           cameraDistance = Math.max(4.5, Math.min(13, cameraDistance + event.deltaY * 0.008));
         }
       }, { passive: false });
 
+      function toggleHelpPanel() {
+        const isOpen = helpPanel.hidden;
+        helpPanel.hidden = !isOpen;
+        helpToggle.setAttribute("aria-expanded", String(isOpen));
+        helpToggle.textContent = isOpen ? "操作説明を閉じる" : "操作説明を開く";
+      }
+
+      function setGameState(state) {
+        gameState = state;
+        keys.clear();
+        dragging = false;
+        interactionGuide.hidden = true;
+        seatingGuide.hidden = state !== "running";
+        customerBubble.hidden = true;
+        for (const bubble of customerBubbles.values()) bubble.hidden = true;
+        crosshair.hidden = state !== "running" || !firstPerson;
+        gameOverlay.hidden = state === "running";
+        if (state === "ready") {
+          overlayTitle.textContent = "KAEDE DINING";
+          overlayDescription.innerHTML = "Eキーで案内・注文受付・料理の受け取り・配膳を行います。厨房で調理された料理を、指定のテーブルへ運びましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。";
+          overlayButton.textContent = "ゲーム開始";
+          sessionPhase.textContent = "準備中";
+          sessionMessage.textContent = "ゲームを開始してください";
+        } else if (state === "paused") {
+          overlayTitle.textContent = "一時停止";
+          overlayDescription.textContent = "ゲームは一時停止中です。再開すると店内の操作を続けられます。";
+          overlayButton.textContent = "再開";
+          sessionPhase.textContent = "一時停止";
+          sessionMessage.textContent = "Pキーでも再開できます";
+          if (document.pointerLockElement === canvas) document.exitPointerLock();
+        } else {
+          overlayTitle.textContent = "KAEDE DINING";
+          sessionPhase.textContent = "営業準備";
+          updateSeating(0);
+        }
+      }
+
+      function getSeatingTarget() {
+        const selected = gameData.customers.find(customer => customer.id === gameData.seating.customerId);
+        const targets = selected ? gameData.tables : gameData.customers.filter(customer => customer.state === "waiting");
+        return targets
+          .map(object => ({ object, distance: Math.hypot(player.x - object.x, player.z - object.z) }))
+          .filter(target => target.distance <= 10)
+          .sort((a, b) => a.distance - b.distance)[0]?.object || null;
+      }
+
+      function notifySeating(message) {
+        seatingNotice = message;
+        seatingNoticeUntil = gameData.business.elapsed + 3;
+        updateSeating(0);
+      }
+
+      function getServiceTarget() {
+        if (gameData.seating.customerId) {
+          const table = getSeatingTarget();
+          return table ? { type: "table", object: table } : null;
+        }
+        const targets = [
+          ...gameData.customers.filter(customer => customer.state === "waiting")
+            .map(object => ({ type: "customer", object })),
+          ...gameData.tables.filter(table => table.state === "occupied")
+            .map(object => ({ type: "table", object })),
+          { type: "kitchen", object: gameData.kitchen },
+        ];
+        const nearby = targets.filter(target => Math.hypot(player.x - target.object.x, player.z - target.object.z) <= 10);
+        const hoveredTableId = hoveredTarget?.type === "customer" ? hoveredTarget.object.tableId : null;
+        return nearby.find(target => target.object === hoveredTarget?.object
+          || (target.type === "table" && target.object.id === hoveredTableId))
+          || nearby.sort((a, b) => Math.hypot(player.x - a.object.x, player.z - a.object.z)
+            - Math.hypot(player.x - b.object.x, player.z - b.object.z))[0] || null;
+      }
+
+      function handleServiceAction() {
+        if (gameState !== "running") return;
+        if (gameData.seating.customerId) {
+          handleSeatingAction();
+          return;
+        }
+        const target = getServiceTarget();
+        if (!target) {
+          notifySeating("対応できる対象に近づいてください");
+          return;
+        }
+        if (target.type === "customer") {
+          if (gameData.carriedOrderId) {
+            notifySeating("先に持っている料理を配膳してください");
+            return;
+          }
+          handleSeatingAction();
+          return;
+        }
+        if (target.type === "kitchen") {
+          if (gameData.carriedOrderId) {
+            notifySeating("料理は1皿ずつ運べます。先に配膳してください");
+            return;
+          }
+          const order = gameData.orders.find(order => order.state === "ready");
+          if (!order) {
+            notifySeating(gameData.orders.some(order => order.state === "cooking" || order.state === "queued")
+              ? "まだ調理中です。完成までお待ちください" : "受け取れる料理はありません");
+            return;
+          }
+          order.state = "carrying";
+          gameData.carriedOrderId = order.id;
+          notifySeating(`${order.dish}を受け取りました。テーブル ${order.tableId} へ配膳してください`);
+          return;
+        }
+        const customer = gameData.customers.find(customer => customer.id === target.object.customerId);
+        const carried = gameData.orders.find(order => order.id === gameData.carriedOrderId);
+        if (carried) {
+          if (carried.tableId !== target.object.id || customer?.state !== "waiting_food") {
+            notifySeating(`この料理はテーブル ${carried.tableId} 用です`);
+            return;
+          }
+          carried.state = "served";
+          gameData.carriedOrderId = null;
+          customer.state = "eating";
+          customer.eatingRemaining = 12;
+          notifySeating(`テーブル ${target.object.id} に配膳しました`);
+        } else if (customer?.state === "waiting_order") {
+          gameData.orders.push({
+            id: `O${gameData.orders.length + 1}`,
+            tableId: target.object.id,
+            customerId: customer.id,
+            dish: "本日のランチ",
+            state: "queued",
+            cookingRemaining: 8,
+          });
+          customer.state = "waiting_food";
+          notifySeating(`テーブル ${target.object.id} の注文を厨房へ送りました`);
+        } else {
+          notifySeating(customer?.state === "waiting_food" ? "料理を厨房で受け取ってから配膳してください"
+            : customer?.state === "eating" ? "お食事中です"
+            : customer?.state === "waiting_payment" ? "会計待ちです。会計は次のフェーズで追加予定です"
+            : "お客さんが席へ移動中です");
+        }
+      }
+
+      function updateOrders(deltaTime) {
+        for (const customer of gameData.customers) {
+          if (customer.state !== "eating") continue;
+          customer.eatingRemaining = Math.max(0, customer.eatingRemaining - deltaTime);
+          if (customer.eatingRemaining === 0) customer.state = "waiting_payment";
+        }
+        let remainingTime = deltaTime;
+        let cooking = gameData.orders.find(order => order.state === "cooking");
+        while (cooking || gameData.orders.some(order => order.state === "queued")) {
+          cooking = cooking || gameData.orders.find(order => order.state === "queued");
+          cooking.state = "cooking";
+          const elapsed = Math.min(remainingTime, cooking.cookingRemaining);
+          cooking.cookingRemaining -= elapsed;
+          remainingTime -= elapsed;
+          if (cooking.cookingRemaining > 0) break;
+          cooking.state = "ready";
+          cooking = null;
+        }
+      }
+
+      function handleSeatingAction() {
+        if (gameState !== "running") return;
+        const selected = gameData.customers.find(customer => customer.id === gameData.seating.customerId);
+        const target = getSeatingTarget();
+        if (!target) {
+          notifySeating(selected ? "案内するテーブルに近づいてください" : "入口の案内待ちのお客さんに近づいてください");
+          return;
+        }
+        if (!selected) {
+          if (!gameData.tables.some(table => table.state === "available")) {
+            notifySeating("満席です。空席がないため案内できません");
+            return;
+          }
+          gameData.seating.customerId = target.id;
+          notifySeating(`お客さん ${target.id} を受付。空席へ移動してEキーで案内`);
+          return;
+        }
+        if (target.state !== "available" || target.customerId !== null) {
+          notifySeating(`テーブル ${target.id} は使用中です。別の空席を選んでください`);
+          return;
+        }
+        target.state = "occupied";
+        target.customerId = selected.id;
+        selected.state = "walking";
+        selected.tableId = target.id;
+        selected.route = [
+          { x: 0, z: target.z + 2.6 },
+          { x: target.x, z: target.z + 2.6 },
+          { x: target.x, z: target.z + 0.94 },
+        ];
+        gameData.seating.customerId = null;
+        gameData.seating.nextArrival = gameData.business.elapsed + 6;
+        notifySeating(`テーブル ${target.id} を確保しました。お客さん ${selected.id} が移動中です`);
+      }
+
+      function updateSeating(deltaTime) {
+        if (gameState !== "running") return;
+        gameData.business.elapsed += deltaTime;
+        for (const customer of gameData.customers) {
+          if (customer.state !== "walking" && customer.state !== "arriving") continue;
+          let remainingDistance = 2.3 * deltaTime;
+          while (customer.route.length && remainingDistance > 0) {
+            const destination = customer.route[0];
+            const dx = destination.x - customer.x;
+            const dz = destination.z - customer.z;
+            const distance = Math.hypot(dx, dz);
+            if (distance <= remainingDistance) {
+              customer.x = destination.x;
+              customer.z = destination.z;
+              remainingDistance -= distance;
+              customer.route.shift();
+            } else {
+              customer.x += dx / distance * remainingDistance;
+              customer.z += dz / distance * remainingDistance;
+              remainingDistance = 0;
+            }
+          }
+          if (!customer.route.length) {
+            customer.state = customer.state === "arriving" ? "waiting" : "waiting_order";
+          }
+        }
+        if (!gameData.customers.some(customer => customer.state === "waiting" || customer.state === "arriving")
+          && gameData.business.elapsed >= gameData.seating.nextArrival) {
+          gameData.customers.push({
+            id: `C${gameData.customers.length + 1}`,
+            state: "arriving",
+            tableId: null,
+            x: 0,
+            z: 16,
+            route: [{ x: 0, z: 11 }],
+          });
+        }
+        const arriving = gameData.customers.filter(customer => customer.state === "arriving").length;
+        updateOrders(deltaTime);
+        entranceOpen = Math.max(0, Math.min(1, entranceOpen + (arriving ? 1 : -1) * deltaTime * 2));
+        const available = gameData.tables.filter(table => table.state === "available");
+        const waiting = gameData.customers.filter(customer => customer.state === "waiting").length;
+        const walking = gameData.customers.filter(customer => customer.state === "walking").length;
+        const summary = `空席 ${available.length}/${gameData.tables.length} ｜ 入店中 ${arriving}組 ｜ 案内待ち ${waiting}組 ｜ 移動中 ${walking}組`;
+        const seatingSummary = available.length
+          ? `${summary} ｜ ${available.map(table => table.id).join(" / ")}`
+          : `${summary} ｜ ${walking ? "全席確保済み・着席待ち" : "満席"}`;
+        const cooking = gameData.orders.find(order => order.state === "cooking");
+        const ready = gameData.orders.filter(order => order.state === "ready").map(order => order.tableId);
+        const carried = gameData.orders.find(order => order.id === gameData.carriedOrderId);
+        const message = `${seatingSummary} ｜ 厨房: ${cooking ? `${cooking.tableId} 調理中 ${Math.ceil(cooking.cookingRemaining)}秒` : "待機中"}`
+          + ` ｜ 調理待ち ${gameData.orders.filter(order => order.state === "queued").length}件`
+          + ` ｜ 完成: ${ready.join(" / ") || "なし"} ｜ 手持ち: ${carried ? `${carried.dish}（${carried.tableId}）` : "なし"}`;
+        if (sessionMessage.textContent !== message) sessionMessage.textContent = message;
+        const selected = gameData.seating.customerId;
+        const target = getSeatingTarget();
+        const guide = seatingNoticeUntil > gameData.business.elapsed ? seatingNotice
+          : !available.length ? "満席です。これ以上のお客さんは案内できません"
+          : selected ? target
+            ? `E: テーブル ${target.id} へ案内${target.state === "available" ? "" : "（使用中・案内不可）"}`
+            : `お客さん ${selected} を案内中。空席へ移動してEキー`
+          : target ? `E: お客さん ${target.id} の案内を受け付ける`
+          : waiting ? "入口にお客さんが到着しました。近づいてEキーで案内受付"
+          : arriving ? "お客さんが入店中です。受付位置に到着するまでお待ちください"
+          : "次のお客さんの来店をお待ちください";
+        if (seatingGuide.textContent !== guide) seatingGuide.textContent = guide;
+        if (seatingNoticeUntil <= gameData.business.elapsed && !selected) {
+          const action = getServiceTarget();
+          seatingGuide.textContent = carried ? `テーブル ${carried.tableId} に料理を運び、Eキーで配膳`
+            : action?.type === "kitchen" ? "E: 厨房で完成した料理を受け取る"
+            : action?.type === "table" ? `E: テーブル ${action.object.id} に対応（注文・配膳）`
+            : guide;
+        }
+      }
+
+      function rayBoxDistance(origin, direction, minimum, maximum) {
+        let near = 0.1;
+        let far = 260;
+        for (let axis = 0; axis < 3; axis += 1) {
+          if (Math.abs(direction[axis]) < 0.000001) {
+            if (origin[axis] < minimum[axis] || origin[axis] > maximum[axis]) return Infinity;
+          } else {
+            const a = (minimum[axis] - origin[axis]) / direction[axis];
+            const b = (maximum[axis] - origin[axis]) / direction[axis];
+            near = Math.max(near, Math.min(a, b));
+            far = Math.min(far, Math.max(a, b));
+            if (near > far) return Infinity;
+          }
+        }
+        return near;
+      }
+
+      function updateInteractionGuide(eye, target) {
+        interactionGuide.hidden = true;
+        hoveredTarget = null;
+        const locked = document.pointerLockElement === canvas;
+        if (gameState !== "running" || (!locked && !hoverPointer)) return;
+        const rect = canvas.getBoundingClientRect();
+        const screenX = locked ? 0 : (hoverPointer[0] - rect.left) / rect.width * 2 - 1;
+        const screenY = locked ? 0 : 1 - (hoverPointer[1] - rect.top) / rect.height * 2;
+        const forward = normalize(target.map((value, axis) => value - eye[axis]));
+        const right = normalize(cross(forward, [0, 1, 0]));
+        const up = cross(right, forward);
+        const halfHeight = Math.tan(Math.PI / 3.2 / 2);
+        const direction = normalize(forward.map((value, axis) => value
+          + right[axis] * screenX * halfHeight * canvas.width / canvas.height
+          + up[axis] * screenY * halfHeight));
+        const targets = [
+          ...gameData.customers.map(customer => ({
+            type: "customer",
+            object: customer,
+            minimum: [customer.x - 0.4, customer.tableId && customer.state !== "walking" ? 0.48 : 0, customer.z - 0.3],
+            maximum: [customer.x + 0.4, customer.tableId && customer.state !== "walking" ? 1.85 : 2.05, customer.z + 0.3],
+          })),
+          ...gameData.tables.map(table => ({
+            type: "table",
+            object: table,
+            minimum: [table.x - 1.22, 0, table.z - 0.9],
+            maximum: [table.x + 1.22, 0.89, table.z + 0.9],
+          })),
+          {
+            type: "kitchen",
+            object: gameData.kitchen,
+            minimum: [gameData.kitchen.x - 3.62, 0, gameData.kitchen.z - 0.88],
+            maximum: [gameData.kitchen.x + 3.62, 1.94, gameData.kitchen.z + 0.88],
+          },
+        ];
+        const activeTarget = targets
+          .map(target => ({
+            ...target,
+            distance: rayBoxDistance(eye, direction, target.minimum, target.maximum),
+          }))
+          .filter(target => Number.isFinite(target.distance))
+          .sort((a, b) => a.distance - b.distance)[0] || null;
+        interactionGuide.hidden = !activeTarget;
+        hoveredTarget = activeTarget;
+        if (activeTarget) {
+          const tableStates = { available: "空席", occupied: "使用中", dirty: "片付け待ち" };
+          const customerStates = { arriving: "入店中", waiting: "案内待ち", walking: "移動中", waiting_order: "注文待ち", waiting_food: "料理待ち", eating: "食事中", waiting_payment: "会計待ち" };
+          const customer = activeTarget.type === "table"
+            ? gameData.customers.find(customer => customer.id === activeTarget.object.customerId) : activeTarget.object;
+          const waitingOrders = gameData.orders.filter(order => order.state === "ready").length;
+          interactionLabel.textContent = activeTarget.type === "customer"
+            ? `お客さん ${customer.id}: ${customerStates[customer.state]}`
+            : activeTarget.type === "table"
+            ? `テーブル ${activeTarget.object.id}: ${customer ? customerStates[customer.state] : tableStates[activeTarget.object.state]}`
+            : `厨房: 受け取り可能 ${waitingOrders}件`;
+        }
+      }
+
       function updateViewControls() {
+        cameraPitch = Math.max(firstPerson ? -1.35 : -0.05, Math.min(1.05, cameraPitch));
+        crosshair.hidden = gameState !== "running" || !firstPerson;
         modeToggle.textContent = firstPerson ? "一人称" : "三人称";
         modeToggle.setAttribute("aria-pressed", String(firstPerson));
         canvas.setAttribute("aria-label", `${firstPerson ? "一人称" : "三人称"}視点のレストランホールゲーム`);
         viewHint.innerHTML = firstPerson
-          ? "画面クリックでマウス固定（Escで解除）。<br>Vキーまたはボタンで視点を切替。"
-          : "画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動。";
+          ? "画面クリックでマウス固定。<br>Vキーで視点切替、PキーまたはEscで一時停止。"
+          : "画面クリックでマウス固定。<br>PキーまたはEscで一時停止。file://はlocalhost経由で起動。";
       }
       updateViewControls();
 
@@ -628,8 +1255,8 @@
         box(-1.55, 1.08, 12.76, 0.07, 1.05, 0.1, trim);
         box(1.55, 1.08, 12.76, 0.07, 1.05, 0.1, trim);
         box(0, 2.13, 12.76, 1.62, 0.07, 0.1, trim);
-        box(0, 1.08, 12.77, 1.42, 0.95, 0.035, [0.28, 0.48, 0.49]);
-        box(0, 1.35, 12.68, 0.18, 0.025, 0.035, brass);
+        box(entranceOpen * 3, 1.08, 12.77, 1.42, 0.95, 0.035, [0.28, 0.48, 0.49]);
+        box(entranceOpen * 3, 1.35, 12.68, 0.18, 0.025, 0.035, brass);
 
         box(0, 0.9, -10.25, 3.35, 0.9, 0.72, [0.34, 0.25, 0.19]);
         box(0, 1.82, -10.25, 3.62, 0.12, 0.88, [0.31, 0.28, 0.23]);
@@ -638,32 +1265,31 @@
         box(2.2, 1.18, -10.25, 0.06, 0.45, 0.74, [0.58, 0.39, 0.23]);
         box(2.25, 2.12, -10.2, 0.36, 0.16, 0.22, trim);
 
-        for (const x of [-8, 8]) {
-          for (const z of [-7, 0, 7]) {
-            box(x, 0.79, z, 1.22, 0.1, 0.9, tabletop);
-            box(x - 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
-            box(x + 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
-            box(x - 0.91, 0.4, z + 0.63, 0.08, 0.4, 0.08, wood);
-            box(x + 0.91, 0.4, z + 0.63, 0.08, 0.4, 0.08, wood);
+        for (const table of gameData.tables) {
+          const { x, z } = table;
+          box(x, 0.79, z, 1.22, 0.1, 0.9, table.state === "available" ? tabletop : [0.66, 0.43, 0.22]);
+          box(x - 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
+          box(x + 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
+          box(x - 0.91, 0.4, z + 0.63, 0.08, 0.4, 0.08, wood);
+          box(x + 0.91, 0.4, z + 0.63, 0.08, 0.4, 0.08, wood);
 
-            const chair = (cx, cz, yaw) => {
-              const seatX = cx + Math.sin(yaw) * 0.48;
-              const seatZ = cz + Math.cos(yaw) * 0.48;
-              box(seatX, 0.48, seatZ, 0.43, 0.09, 0.43, upholstery, yaw);
-              box(cx, 0.88, cz, 0.43, 0.48, 0.1, upholstery, yaw);
-              box(cx - 0.33, 0.23, cz - 0.3, 0.055, 0.23, 0.055, wood);
-              box(cx + 0.33, 0.23, cz - 0.3, 0.055, 0.23, 0.055, wood);
-              box(cx - 0.33, 0.23, cz + 0.3, 0.055, 0.23, 0.055, wood);
-              box(cx + 0.33, 0.23, cz + 0.3, 0.055, 0.23, 0.055, wood);
-            };
-            chair(x - 1.92, z, Math.PI / 2);
-            chair(x + 1.92, z, -Math.PI / 2);
-            chair(x, z - 1.42, 0);
-            chair(x, z + 1.42, Math.PI);
+          const chair = (cx, cz, yaw) => {
+            const seatX = cx + Math.sin(yaw) * 0.48;
+            const seatZ = cz + Math.cos(yaw) * 0.48;
+            box(seatX, 0.48, seatZ, 0.43, 0.09, 0.43, upholstery, yaw);
+            box(cx, 0.88, cz, 0.43, 0.48, 0.1, upholstery, yaw);
+            box(cx - 0.33, 0.23, cz - 0.3, 0.055, 0.23, 0.055, wood);
+            box(cx + 0.33, 0.23, cz - 0.3, 0.055, 0.23, 0.055, wood);
+            box(cx - 0.33, 0.23, cz + 0.3, 0.055, 0.23, 0.055, wood);
+            box(cx + 0.33, 0.23, cz + 0.3, 0.055, 0.23, 0.055, wood);
+          };
+          chair(x - 1.92, z, Math.PI / 2);
+          chair(x + 1.92, z, -Math.PI / 2);
+          chair(x, z - 1.42, 0);
+          chair(x, z + 1.42, Math.PI);
 
-            sphereAt(x, 0.96, z, 0.14, 0.12, 0.14, [0.66, 0.34, 0.19]);
-            box(x, 0.9, z, 0.035, 0.13, 0.035, [0.91, 0.83, 0.67]);
-          }
+          sphereAt(x, 0.96, z, 0.14, 0.12, 0.14, [0.66, 0.34, 0.19]);
+          box(x, 0.9, z, 0.035, 0.13, 0.035, [0.91, 0.83, 0.67]);
         }
 
         for (const x of [-8, -4, 4, 8]) {
@@ -679,6 +1305,58 @@
             box(x, 0.36, z, 0.58, 0.36, 0.58, [0.36, 0.25, 0.19]);
             box(x, 0.85, z, 0.43, 0.65, 0.43, [0.22, 0.35, 0.27]);
             sphereAt(x, 1.65, z, 0.78, 0.72, 0.78, [0.24, 0.40, 0.29]);
+          }
+        }
+      }
+
+      function updateCustomerBubble(viewProjection) {
+        for (const bubble of customerBubbles.values()) bubble.hidden = true;
+        if (gameState !== "running") return;
+        for (const customer of gameData.customers) {
+          if (!["waiting", "waiting_order", "waiting_payment"].includes(customer.state)) continue;
+          let bubble = customerBubbles.get(customer.id);
+          if (!bubble) {
+            bubble = customerBubble.cloneNode(true);
+            bubble.removeAttribute("id");
+            document.body.appendChild(bubble);
+            customerBubbles.set(customer.id, bubble);
+          }
+          positionCustomerBubble(viewProjection, customer, bubble);
+        }
+      }
+
+      function positionCustomerBubble(viewProjection, customer, customerBubble) {
+        customerBubble.hidden = true;
+        customerBubble.textContent = { waiting: "案内待ち", waiting_order: "注文待ち", waiting_payment: "会計待ち" }[customer.state];
+        const point = [customer.x, 2.25, customer.z, 1];
+        const clip = [0, 0, 0, 0];
+        for (let row = 0; row < 4; row += 1) {
+          for (let column = 0; column < 4; column += 1) {
+            clip[row] += viewProjection[column * 4 + row] * point[column];
+          }
+        }
+        if (clip[3] <= 0 || clip.slice(0, 3).some(value => Math.abs(value) > clip[3])) return;
+        const rect = canvas.getBoundingClientRect();
+        customerBubble.style.left = `${rect.left + (clip[0] / clip[3] + 1) * rect.width / 2}px`;
+        customerBubble.style.top = `${rect.top + (1 - clip[1] / clip[3]) * rect.height / 2}px`;
+        customerBubble.hidden = false;
+      }
+
+      function drawCustomers() {
+        for (const customer of gameData.customers) {
+          const seated = customer.tableId !== null && customer.state !== "walking";
+          const y = seated ? 0.9 : 0.95;
+          const color = gameData.seating.customerId === customer.id ? [0.73, 0.85, 0.36] : [0.71, 0.35, 0.29];
+          draw(cube, modelMatrix([customer.x, y, customer.z], [0.33, 0.4, 0.22]), color);
+          draw(sphere, modelMatrix([customer.x, y + 0.65, customer.z], [0.28, 0.3, 0.28]), [0.92, 0.72, 0.54]);
+          if (customer.state === "eating" || customer.state === "waiting_payment") {
+            const table = gameData.tables.find(table => table.id === customer.tableId);
+            draw(sphere, modelMatrix([table.x, 0.94, table.z + 0.35], [0.32, 0.04, 0.32]), [0.95, 0.94, 0.85]);
+            draw(sphere, modelMatrix([table.x, 1, table.z + 0.35], [0.2, 0.06, 0.2]), [0.72, 0.43, 0.22]);
+          }
+          for (const side of [-1, 1]) {
+            draw(cube, modelMatrix([customer.x + side * 0.44, y, customer.z], [0.1, 0.36, 0.12]), color);
+            draw(cube, modelMatrix([customer.x + side * 0.17, seated ? 0.3 : 0.29, customer.z - (seated ? 0.2 : 0)], [0.13, 0.29, seated ? 0.3 : 0.14]), [0.23, 0.26, 0.29]);
           }
         }
       }
@@ -733,8 +1411,10 @@
 
       function render(timestamp) {
         resize();
-        const deltaTime = Math.min((timestamp - previousFrame) / 1000 || 0, 0.05);
+        const frameDelta = Math.min((timestamp - previousFrame) / 1000 || 0, 0.05);
         previousFrame = timestamp;
+        const deltaTime = gameState === "running" ? frameDelta : 0;
+        updateSeating(deltaTime);
 
         const forwardInput = Number(keys.has("KeyW") || keys.has("ArrowUp"))
           - Number(keys.has("KeyS") || keys.has("ArrowDown"));
@@ -788,16 +1468,19 @@
           eye = springCamera.position;
           target = springCamera.target;
         }
+        updateInteractionGuide(eye, target);
         const viewProjection = multiply(
           perspective(Math.PI / 3.2, canvas.width / canvas.height, 0.1, 260),
           lookAt(eye, target),
         );
+        updateCustomerBubble(viewProjection);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection);
 
         draw(ground, identity(), [0.70, 0.65, 0.55]);
         draw(grid, identity(), [0.54, 0.51, 0.44]);
         drawRestaurant();
+        drawCustomers();
 
         if (!firstPerson) {
           const stride = inputLength > 0 ? Math.sin(animationTime) : 0;
