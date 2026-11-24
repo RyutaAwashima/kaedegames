@@ -406,7 +406,7 @@
   <section class="game-overlay" id="game-overlay" aria-labelledby="overlay-title">
     <div class="overlay-card">
       <h1 id="overlay-title">KAEDE DINING</h1>
-      <p id="overlay-description">Eキーで案内・注文受付・料理の受け取り・配膳を行います。厨房で調理された料理を、指定のテーブルへ運びましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。</p>
+      <p id="overlay-description">Eキーで案内・注文受付・料理の受け取り・配膳・会計・片付けを行います。食事後に会計し、皿をテーブルから片付けて厨房へ戻しましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。</p>
       <button class="overlay-button" id="overlay-button" type="button">ゲーム開始</button>
     </div>
   </section>
@@ -427,6 +427,7 @@
     <div class="control"><span>状態確認</span><span>カーソルを合わせる</span></div>
     <div class="control"><span>案内受付／テーブルへ案内</span><kbd>E</kbd></div>
     <div class="control"><span>注文／料理受取／配膳</span><kbd>E</kbd></div>
+    <div class="control"><span>会計／片付け／皿の返却</span><kbd>E</kbd></div>
     <div class="control"><span>一時停止／再開</span><kbd>P</kbd></div>
     <p class="hint" id="view-hint">画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動してください。</p>
   </aside>
@@ -710,11 +711,13 @@
           z,
           state: "available",
           customerId: null,
+          plates: false,
         }))),
         kitchen: { id: "kitchen", x: 0, z: -10.25 },
         customers: [],
         orders: [],
         carriedOrderId: null,
+        carriedDirtyTableId: null,
         seating: { customerId: null, nextArrival: 0 },
       };
       const keys = new Set();
@@ -873,7 +876,7 @@
         gameOverlay.hidden = state === "running";
         if (state === "ready") {
           overlayTitle.textContent = "KAEDE DINING";
-          overlayDescription.innerHTML = "Eキーで案内・注文受付・料理の受け取り・配膳を行います。厨房で調理された料理を、指定のテーブルへ運びましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。";
+          overlayDescription.innerHTML = "Eキーで案内・注文受付・料理の受け取り・配膳・会計・片付けを行います。食事後に会計し、皿をテーブルから片付けて厨房へ戻しましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。";
           overlayButton.textContent = "ゲーム開始";
           sessionPhase.textContent = "準備中";
           sessionMessage.textContent = "ゲームを開始してください";
@@ -914,7 +917,7 @@
         const targets = [
           ...gameData.customers.filter(customer => customer.state === "waiting")
             .map(object => ({ type: "customer", object })),
-          ...gameData.tables.filter(table => table.state === "occupied")
+          ...gameData.tables.filter(table => table.state === "occupied" || table.state === "dirty")
             .map(object => ({ type: "table", object })),
           { type: "kitchen", object: gameData.kitchen },
         ];
@@ -946,6 +949,14 @@
           return;
         }
         if (target.type === "kitchen") {
+          if (gameData.carriedDirtyTableId) {
+            const table = gameData.tables.find(table => table.id === gameData.carriedDirtyTableId);
+            table.state = "available";
+            table.plates = false;
+            gameData.carriedDirtyTableId = null;
+            notifySeating(`テーブル ${table.id} の片付けが完了し、空席になりました`);
+            return;
+          }
           if (gameData.carriedOrderId) {
             notifySeating("料理は1皿ずつ運べます。先に配膳してください");
             return;
@@ -963,6 +974,24 @@
         }
         const customer = gameData.customers.find(customer => customer.id === target.object.customerId);
         const carried = gameData.orders.find(order => order.id === gameData.carriedOrderId);
+        if (target.object.state === "dirty") {
+          if (gameData.carriedOrderId) {
+            notifySeating("料理を配膳してから片付けできます");
+            return;
+          }
+          if (gameData.carriedDirtyTableId) {
+            notifySeating("先に持っている使用済みの皿を厨房へ戻してください");
+            return;
+          }
+          if (!target.object.plates) {
+            notifySeating("このテーブルの皿はすでに持っています。厨房へ戻してください");
+            return;
+          }
+          target.object.plates = false;
+          gameData.carriedDirtyTableId = target.object.id;
+          notifySeating(`テーブル ${target.object.id} の皿を片付けました。厨房へ運んでください`);
+          return;
+        }
         if (carried) {
           if (carried.tableId !== target.object.id || customer?.state !== "waiting_food") {
             notifySeating(`この料理はテーブル ${carried.tableId} 用です`);
@@ -972,6 +1001,7 @@
           gameData.carriedOrderId = null;
           customer.state = "eating";
           customer.eatingRemaining = 12;
+          target.object.plates = true;
           notifySeating(`テーブル ${target.object.id} に配膳しました`);
         } else if (customer?.state === "waiting_order") {
           gameData.orders.push({
@@ -984,10 +1014,16 @@
           });
           customer.state = "waiting_food";
           notifySeating(`テーブル ${target.object.id} の注文を厨房へ送りました`);
+        } else if (customer?.state === "waiting_payment") {
+          gameData.business.revenue += 1200;
+          customer.state = "leaving";
+          customer.route = [{ x: 0, z: 12 }];
+          target.object.state = "dirty";
+          target.object.customerId = null;
+          notifySeating(`テーブル ${target.object.id} の会計を完了しました。売上に1,200円を加算`);
         } else {
           notifySeating(customer?.state === "waiting_food" ? "料理を厨房で受け取ってから配膳してください"
             : customer?.state === "eating" ? "お食事中です"
-            : customer?.state === "waiting_payment" ? "会計待ちです。会計は次のフェーズで追加予定です"
             : "お客さんが席へ移動中です");
         }
       }
@@ -1051,7 +1087,7 @@
         if (gameState !== "running") return;
         gameData.business.elapsed += deltaTime;
         for (const customer of gameData.customers) {
-          if (customer.state !== "walking" && customer.state !== "arriving") continue;
+          if (!["walking", "arriving", "leaving"].includes(customer.state)) continue;
           let remainingDistance = 2.3 * deltaTime;
           while (customer.route.length && remainingDistance > 0) {
             const destination = customer.route[0];
@@ -1070,7 +1106,9 @@
             }
           }
           if (!customer.route.length) {
-            customer.state = customer.state === "arriving" ? "waiting" : "waiting_order";
+            if (customer.state === "arriving") customer.state = "waiting";
+            else if (customer.state === "leaving") customer.state = "departed";
+            else customer.state = "waiting_order";
           }
         }
         if (!gameData.customers.some(customer => customer.state === "waiting" || customer.state === "arriving")
@@ -1090,6 +1128,8 @@
         const available = gameData.tables.filter(table => table.state === "available");
         const waiting = gameData.customers.filter(customer => customer.state === "waiting").length;
         const walking = gameData.customers.filter(customer => customer.state === "walking").length;
+        const waitingPayment = gameData.customers.filter(customer => customer.state === "waiting_payment").length;
+        const dirty = gameData.tables.filter(table => table.state === "dirty").length;
         const summary = `空席 ${available.length}/${gameData.tables.length} ｜ 入店中 ${arriving}組 ｜ 案内待ち ${waiting}組 ｜ 移動中 ${walking}組`;
         const seatingSummary = available.length
           ? `${summary} ｜ ${available.map(table => table.id).join(" / ")}`
@@ -1097,9 +1137,10 @@
         const cooking = gameData.orders.find(order => order.state === "cooking");
         const ready = gameData.orders.filter(order => order.state === "ready").map(order => order.tableId);
         const carried = gameData.orders.find(order => order.id === gameData.carriedOrderId);
-        const message = `${seatingSummary} ｜ 厨房: ${cooking ? `${cooking.tableId} 調理中 ${Math.ceil(cooking.cookingRemaining)}秒` : "待機中"}`
+        const message = `${seatingSummary} ｜ 会計待ち ${waitingPayment}組 ｜ 片付け待ち ${dirty}席 ｜ 売上 ¥${gameData.business.revenue}`
+          + ` ｜ 厨房: ${cooking ? `${cooking.tableId} 調理中 ${Math.ceil(cooking.cookingRemaining)}秒` : "待機中"}`
           + ` ｜ 調理待ち ${gameData.orders.filter(order => order.state === "queued").length}件`
-          + ` ｜ 完成: ${ready.join(" / ") || "なし"} ｜ 手持ち: ${carried ? `${carried.dish}（${carried.tableId}）` : "なし"}`;
+          + ` ｜ 完成: ${ready.join(" / ") || "なし"} ｜ 手持ち: ${carried ? `${carried.dish}（${carried.tableId}）` : gameData.carriedDirtyTableId ? `使用済み皿（${gameData.carriedDirtyTableId}）` : "なし"}`;
         if (sessionMessage.textContent !== message) sessionMessage.textContent = message;
         const selected = gameData.seating.customerId;
         const target = getSeatingTarget();
@@ -1116,8 +1157,17 @@
         if (seatingNoticeUntil <= gameData.business.elapsed && !selected) {
           const action = getServiceTarget();
           seatingGuide.textContent = carried ? `テーブル ${carried.tableId} に料理を運び、Eキーで配膳`
+            : gameData.carriedDirtyTableId ? `使用済みの皿を厨房へ運び、Eキーで返却`
             : action?.type === "kitchen" ? "E: 厨房で完成した料理を受け取る"
-            : action?.type === "table" ? `E: テーブル ${action.object.id} に対応（注文・配膳）`
+            : action?.type === "table" && action.object.state === "dirty"
+              ? `E: テーブル ${action.object.id} の皿を片付ける`
+            : action?.type === "table"
+              ? (() => {
+                  const customer = gameData.customers.find(customer => customer.id === action.object.customerId);
+                  return customer?.state === "waiting_payment"
+                    ? `E: テーブル ${action.object.id} の会計をする`
+                    : `E: テーブル ${action.object.id} に対応（注文・配膳）`;
+                })()
             : guide;
         }
       }
@@ -1185,7 +1235,7 @@
         hoveredTarget = activeTarget;
         if (activeTarget) {
           const tableStates = { available: "空席", occupied: "使用中", dirty: "片付け待ち" };
-          const customerStates = { arriving: "入店中", waiting: "案内待ち", walking: "移動中", waiting_order: "注文待ち", waiting_food: "料理待ち", eating: "食事中", waiting_payment: "会計待ち" };
+          const customerStates = { arriving: "入店中", waiting: "案内待ち", walking: "移動中", waiting_order: "注文待ち", waiting_food: "料理待ち", eating: "食事中", waiting_payment: "会計待ち", leaving: "退店中", departed: "退店済み" };
           const customer = activeTarget.type === "table"
             ? gameData.customers.find(customer => customer.id === activeTarget.object.customerId) : activeTarget.object;
           const waitingOrders = gameData.orders.filter(order => order.state === "ready").length;
@@ -1193,7 +1243,9 @@
             ? `お客さん ${customer.id}: ${customerStates[customer.state]}`
             : activeTarget.type === "table"
             ? `テーブル ${activeTarget.object.id}: ${customer ? customerStates[customer.state] : tableStates[activeTarget.object.state]}`
-            : `厨房: 受け取り可能 ${waitingOrders}件`;
+            : gameData.carriedDirtyTableId
+              ? `厨房: 使用済み皿 ${gameData.carriedDirtyTableId} を返却`
+              : `厨房: 受け取り可能 ${waitingOrders}件`;
         }
       }
 
@@ -1267,7 +1319,7 @@
 
         for (const table of gameData.tables) {
           const { x, z } = table;
-          box(x, 0.79, z, 1.22, 0.1, 0.9, table.state === "available" ? tabletop : [0.66, 0.43, 0.22]);
+          box(x, 0.79, z, 1.22, 0.1, 0.9, table.state === "available" ? tabletop : table.state === "dirty" ? [0.48, 0.36, 0.27] : [0.66, 0.43, 0.22]);
           box(x - 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
           box(x + 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
           box(x - 0.91, 0.4, z + 0.63, 0.08, 0.4, 0.08, wood);
@@ -1290,6 +1342,9 @@
 
           sphereAt(x, 0.96, z, 0.14, 0.12, 0.14, [0.66, 0.34, 0.19]);
           box(x, 0.9, z, 0.035, 0.13, 0.035, [0.91, 0.83, 0.67]);
+          if (table.plates) {
+            sphereAt(x + 0.35, 0.94, z - 0.12, 0.28, 0.04, 0.28, [0.95, 0.94, 0.85]);
+          }
         }
 
         for (const x of [-8, -4, 4, 8]) {
@@ -1344,6 +1399,7 @@
 
       function drawCustomers() {
         for (const customer of gameData.customers) {
+          if (customer.state === "departed") continue;
           const seated = customer.tableId !== null && customer.state !== "walking";
           const y = seated ? 0.9 : 0.95;
           const color = gameData.seating.customerId === customer.id ? [0.73, 0.85, 0.36] : [0.71, 0.35, 0.29];
