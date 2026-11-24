@@ -38,7 +38,7 @@
       position: fixed;
       z-index: 1;
       top: 28px;
-      left: 32px;
+      left: 238px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -95,17 +95,71 @@
     .session-status {
       position: fixed;
       top: 76px;
-      left: 32px;
-      max-width: min(650px, calc(100vw - 64px));
+      left: 238px;
+      max-width: min(520px, calc(100vw - 286px));
       color: #d6e0d9;
-      font-size: 11px;
-      line-height: 1.7;
+      font-size: 9px;
+      line-height: 1.45;
       pointer-events: none;
     }
 
     .session-status strong {
       color: #d5f17e;
       font-weight: 650;
+    }
+
+    .minimap {
+      position: fixed;
+      z-index: 1;
+      top: 28px;
+      left: 32px;
+      width: 144px;
+      padding: 5px;
+      border: 1px solid #d5f17e66;
+      border-radius: 9px;
+      background: #142126dc;
+      box-shadow: 0 12px 30px #0610124d;
+      pointer-events: none;
+    }
+
+    .minimap-title {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 1px 3px;
+      color: #d5f17e;
+      font-size: 8px;
+      font-weight: 750;
+      letter-spacing: .12em;
+    }
+
+    #minimap {
+      display: block;
+      width: 132px;
+      height: 132px;
+      border-radius: 5px;
+      background: #1a2928;
+    }
+
+    .minimap-legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2px 5px;
+      margin: 4px 1px 0;
+      color: #b7c6c0;
+      font-size: 7px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 2px;
+      background: #5e8075;
     }
 
     .interaction-guide {
@@ -383,8 +437,11 @@
     }
 
     @media (max-width: 600px) {
-      .topbar { top: 20px; left: 18px; }
+      .topbar { top: 20px; left: 138px; }
       .status { top: 24px; right: 18px; }
+      .session-status { top: 70px; left: 138px; max-width: calc(100vw - 156px); font-size: 8px; }
+      .minimap { top: 18px; left: 18px; width: 112px; }
+      #minimap { width: 100px; height: 100px; }
       .help { right: 16px; bottom: 68px; }
       .help-toggle { right: 16px; bottom: 16px; }
       .seating-guide { bottom: 72px; }
@@ -407,6 +464,16 @@
     営業状態: <strong id="session-phase">準備中</strong><br>
     <span id="session-message">ゲームを開始してください</span>
   </div>
+  <aside class="minimap" aria-label="店内ミニマップ">
+    <div class="minimap-title"><span>店内マップ</span><span>1F</span></div>
+    <canvas id="minimap" width="132" height="132"></canvas>
+    <div class="minimap-legend">
+      <div class="legend-item"><span class="legend-dot" style="background:#d5f17e"></span>空席</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#e7a95a"></span>使用中</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#d06b63"></span>片付け</div>
+      <div class="legend-item"><span class="legend-dot" style="background:#73b9dc"></span>レジ・厨房</div>
+    </div>
+  </aside>
   <div class="crosshair" id="crosshair" aria-hidden="true" hidden><span></span></div>
   <div class="interaction-guide" id="interaction-guide" aria-live="polite" hidden>
     <span id="interaction-label"></span>
@@ -417,7 +484,7 @@
   <section class="game-overlay" id="game-overlay" aria-labelledby="overlay-title">
     <div class="overlay-card">
       <h1 id="overlay-title">KAEDE DINING</h1>
-      <p id="overlay-description">Eキーで案内・注文受付・料理の受け取り・配膳・会計・片付けを行います。食事後に会計し、皿をテーブルから片付けて厨房へ戻しましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。</p>
+      <p id="overlay-description">ランチとディナーを完了し、接客ループを目指しましょう。お客様を案内し、注文・調理・配膳・レジ会計・片付けを行います。各営業で3組の会計を完了してください。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。</p>
       <button class="overlay-button" id="overlay-button" type="button">ゲーム開始</button>
     </div>
   </section>
@@ -850,7 +917,14 @@
         console.warn("Could not load the saved player avatar.", error);
       }
       const gameData = {
-        business: { phase: "preparing", service: "lunch", elapsed: 0, revenue: 0 },
+        business: {
+          phase: "preparing",
+          service: "lunch",
+          elapsed: 0,
+          revenue: 0,
+          completed: 0,
+          target: 3,
+        },
         tables: [-8, 8].flatMap(x => [-7, 0, 7].map((z, index) => ({
           id: `${x < 0 ? "L" : "R"}${index + 1}`,
           x,
@@ -860,6 +934,7 @@
           plates: false,
         }))),
         kitchen: { id: "kitchen", x: 0, z: -10.25 },
+        register: { id: "register", x: 5, z: -9.35 },
         customers: [],
         orders: [],
         carriedOrderId: null,
@@ -879,6 +954,8 @@
       const interactionLabel = document.querySelector("#interaction-label");
       const seatingGuide = document.querySelector("#seating-guide");
       const customerBubble = document.querySelector("#customer-bubble");
+      const minimapCanvas = document.querySelector("#minimap");
+      const minimapContext = minimapCanvas.getContext("2d");
       const customerBubbles = new Map();
       const gameOverlay = document.querySelector("#game-overlay");
       const overlayTitle = document.querySelector("#overlay-title");
@@ -890,8 +967,9 @@
       let gameState = "ready";
       let hoverPointer = null;
       let hoveredTarget = null;
+      const fieldOfView = 70 * Math.PI / 180;
       let cameraYaw = 0;
-      let cameraPitch = 0.28;
+      let cameraPitch = 0.38;
       let cameraDistance = 11;
       let dragging = false;
       let previousPointer = [0, 0];
@@ -902,7 +980,7 @@
       let seatingNotice = "";
       let seatingNoticeUntil = 0;
       const springCamera = {
-        position: [0, 1.15 + 11 * Math.sin(0.28), 11 * Math.cos(0.28)],
+        position: [0, 1.15 + cameraDistance * Math.sin(cameraPitch), cameraDistance * Math.cos(cameraPitch)],
         positionVelocity: [0, 0, 0],
         target: [0, 1.15, 0],
         targetVelocity: [0, 0, 0],
@@ -993,6 +1071,10 @@
       });
       helpToggle.addEventListener("click", toggleHelpPanel);
       overlayButton.addEventListener("click", () => {
+        if (gameState === "finished") {
+          location.reload();
+          return;
+        }
         setGameState("running");
         canvas.focus();
       });
@@ -1022,7 +1104,7 @@
         gameOverlay.hidden = state === "running";
         if (state === "ready") {
           overlayTitle.textContent = "KAEDE DINING";
-          overlayDescription.innerHTML = "Eキーで案内・注文受付・料理の受け取り・配膳・会計・片付けを行います。食事後に会計し、皿をテーブルから片付けて厨房へ戻しましょう。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。";
+          overlayDescription.innerHTML = "ランチとディナーを完了し、接客ループを目指しましょう。お客様を案内し、注文・調理・配膳・レジ会計・片付けを行います。各営業で3組の会計を完了してください。<br>カーソルで状態確認。PキーまたはEscキーで一時停止。";
           overlayButton.textContent = "ゲーム開始";
           sessionPhase.textContent = "準備中";
           sessionMessage.textContent = "ゲームを開始してください";
@@ -1035,7 +1117,15 @@
           if (document.pointerLockElement === canvas) document.exitPointerLock();
         } else {
           overlayTitle.textContent = "KAEDE DINING";
-          sessionPhase.textContent = "営業準備";
+          if (gameData.business.phase === "preparing") {
+            gameData.business.phase = "lunch";
+            gameData.business.service = "lunch";
+            gameData.business.elapsed = 0;
+            gameData.business.completed = 0;
+            gameData.business.target = 3;
+            gameData.seating.nextArrival = 2;
+          }
+          sessionPhase.textContent = gameData.business.service === "lunch" ? "ランチ営業" : "ディナー営業";
           updateSeating(0);
         }
       }
@@ -1066,6 +1156,7 @@
           ...gameData.tables.filter(table => table.state === "occupied" || table.state === "dirty")
             .map(object => ({ type: "table", object })),
           { type: "kitchen", object: gameData.kitchen },
+          { type: "register", object: gameData.register },
         ];
         const nearby = targets.filter(target => Math.hypot(player.x - target.object.x, player.z - target.object.z) <= 10);
         const hoveredTableId = hoveredTarget?.type === "customer" ? hoveredTarget.object.tableId : null;
@@ -1092,6 +1183,26 @@
             return;
           }
           handleSeatingAction();
+          return;
+        }
+        if (target.type === "register") {
+          const customer = gameData.customers.find(customer => customer.state === "paying");
+          if (!customer) {
+            notifySeating("レジへ案内するお客様がいません");
+            return;
+          }
+          const table = gameData.tables.find(table => table.id === customer.tableId);
+          gameData.business.revenue += 1200;
+          gameData.business.completed += 1;
+          customer.state = "leaving";
+          customer.tableId = null;
+          customer.route = [{ x: 5, z: -7.8 }, { x: 0, z: -7.8 }, { x: 0, z: 12 }];
+          if (table) {
+            table.state = "dirty";
+            table.customerId = null;
+          }
+          gameData.seating.nextArrival = gameData.business.elapsed + 4;
+          notifySeating(`テーブル ${table?.id || ""} のレジ会計を完了しました。お支払い後に退店します`);
           return;
         }
         if (target.type === "kitchen") {
@@ -1161,12 +1272,17 @@
           customer.state = "waiting_food";
           notifySeating(`テーブル ${target.object.id} の注文を厨房へ送りました`);
         } else if (customer?.state === "waiting_payment") {
-          gameData.business.revenue += 1200;
-          customer.state = "leaving";
-          customer.route = [{ x: 0, z: 12 }];
-          target.object.state = "dirty";
-          target.object.customerId = null;
-          notifySeating(`テーブル ${target.object.id} の会計を完了しました。売上に1,200円を加算`);
+          if (gameData.carriedOrderId || gameData.carriedDirtyTableId) {
+            notifySeating("持ち物を片付けてからレジへ案内してください");
+            return;
+          }
+          customer.state = "walking_to_register";
+          customer.route = [
+            { x: target.object.x, z: target.object.z - 2.6 },
+            { x: 5, z: target.object.z - 2.6 },
+            { x: 5, z: -7.8 },
+          ];
+          notifySeating(`テーブル ${target.object.id} のお客様をレジへ案内しました`);
         } else {
           notifySeating(customer?.state === "waiting_food" ? "料理を厨房で受け取ってから配膳してください"
             : customer?.state === "eating" ? "お食事中です"
@@ -1232,8 +1348,36 @@
       function updateSeating(deltaTime) {
         if (gameState !== "running") return;
         gameData.business.elapsed += deltaTime;
+        if (gameData.business.completed >= gameData.business.target
+          && gameData.business.phase !== "dinner_complete"
+          && gameData.business.phase !== "finished") {
+          if (gameData.business.service === "lunch") {
+            gameData.business.phase = "dinner";
+            gameData.business.service = "dinner";
+            gameData.business.completed = 0;
+            gameData.business.target = 3;
+            gameData.seating.nextArrival = gameData.business.elapsed + 8;
+            notifySeating("ランチ営業終了。ディナー営業へ切り替えます");
+            sessionPhase.textContent = "ディナー営業";
+          } else {
+            gameData.business.phase = "finished";
+            gameState = "finished";
+            interactionGuide.hidden = true;
+            seatingGuide.hidden = true;
+            crosshair.hidden = true;
+            overlayTitle.textContent = "営業終了";
+            overlayDescription.textContent =
+              `ランチとディナーの営業を完了しました。売上 ¥${gameData.business.revenue}`;
+            overlayButton.textContent = "もう一度遊ぶ";
+            gameOverlay.hidden = false;
+            sessionPhase.textContent = "営業終了";
+            sessionMessage.textContent =
+              `ランチ 3組 ／ ディナー 3組 ｜ 売上 ¥${gameData.business.revenue}`;
+            return;
+          }
+        }
         for (const customer of gameData.customers) {
-          if (!["walking", "arriving", "leaving"].includes(customer.state)) continue;
+          if (!["walking", "walking_to_register", "arriving", "leaving"].includes(customer.state)) continue;
           let remainingDistance = 2.3 * deltaTime;
           while (customer.route.length && remainingDistance > 0) {
             const destination = customer.route[0];
@@ -1254,6 +1398,7 @@
           if (!customer.route.length) {
             if (customer.state === "arriving") customer.state = "waiting";
             else if (customer.state === "leaving") customer.state = "departed";
+            else if (customer.state === "walking_to_register") customer.state = "paying";
             else customer.state = "waiting_order";
           }
         }
@@ -1283,7 +1428,8 @@
         const cooking = gameData.orders.find(order => order.state === "cooking");
         const ready = gameData.orders.filter(order => order.state === "ready").map(order => order.tableId);
         const carried = gameData.orders.find(order => order.id === gameData.carriedOrderId);
-        const message = `${seatingSummary} ｜ 会計待ち ${waitingPayment}組 ｜ 片付け待ち ${dirty}席 ｜ 売上 ¥${gameData.business.revenue}`
+        const serviceName = gameData.business.service === "lunch" ? "ランチ" : "ディナー";
+        const message = `${serviceName}営業 ${gameData.business.completed}/${gameData.business.target}組完了 ｜ ${seatingSummary} ｜ 会計待ち ${waitingPayment}組 ｜ 片付け待ち ${dirty}席 ｜ 売上 ¥${gameData.business.revenue}`
           + ` ｜ 厨房: ${cooking ? `${cooking.tableId} 調理中 ${Math.ceil(cooking.cookingRemaining)}秒` : "待機中"}`
           + ` ｜ 調理待ち ${gameData.orders.filter(order => order.state === "queued").length}件`
           + ` ｜ 完成: ${ready.join(" / ") || "なし"} ｜ 手持ち: ${carried ? `${carried.dish}（${carried.tableId}）` : gameData.carriedDirtyTableId ? `使用済み皿（${gameData.carriedDirtyTableId}）` : "なし"}`;
@@ -1305,13 +1451,14 @@
           seatingGuide.textContent = carried ? `テーブル ${carried.tableId} に料理を運び、Eキーで配膳`
             : gameData.carriedDirtyTableId ? `使用済みの皿を厨房へ運び、Eキーで返却`
             : action?.type === "kitchen" ? "E: 厨房で完成した料理を受け取る"
+            : action?.type === "register" ? "E: レジで支払いを受ける"
             : action?.type === "table" && action.object.state === "dirty"
               ? `E: テーブル ${action.object.id} の皿を片付ける`
             : action?.type === "table"
               ? (() => {
                   const customer = gameData.customers.find(customer => customer.id === action.object.customerId);
                   return customer?.state === "waiting_payment"
-                    ? `E: テーブル ${action.object.id} の会計をする`
+                    ? `E: テーブル ${action.object.id} のお客様をレジへ案内する`
                     : `E: テーブル ${action.object.id} に対応（注文・配膳）`;
                 })()
             : guide;
@@ -1346,7 +1493,7 @@
         const forward = normalize(target.map((value, axis) => value - eye[axis]));
         const right = normalize(cross(forward, [0, 1, 0]));
         const up = cross(right, forward);
-        const halfHeight = Math.tan(Math.PI / 3.2 / 2);
+        const halfHeight = Math.tan(fieldOfView / 2);
         const direction = normalize(forward.map((value, axis) => value
           + right[axis] * screenX * halfHeight * canvas.width / canvas.height
           + up[axis] * screenY * halfHeight));
@@ -1369,6 +1516,12 @@
             minimum: [gameData.kitchen.x - 3.62, 0, gameData.kitchen.z - 0.88],
             maximum: [gameData.kitchen.x + 3.62, 1.94, gameData.kitchen.z + 0.88],
           },
+          {
+            type: "register",
+            object: gameData.register,
+            minimum: [gameData.register.x - 0.8, 0.65, gameData.register.z - 0.55],
+            maximum: [gameData.register.x + 0.8, 1.55, gameData.register.z + 0.55],
+          },
         ];
         const activeTarget = targets
           .map(target => ({
@@ -1381,7 +1534,7 @@
         hoveredTarget = activeTarget;
         if (activeTarget) {
           const tableStates = { available: "空席", occupied: "使用中", dirty: "片付け待ち" };
-          const customerStates = { arriving: "入店中", waiting: "案内待ち", walking: "移動中", waiting_order: "注文待ち", waiting_food: "料理待ち", eating: "食事中", waiting_payment: "会計待ち", leaving: "退店中", departed: "退店済み" };
+          const customerStates = { arriving: "入店中", waiting: "案内待ち", walking: "移動中", walking_to_register: "レジへ移動中", paying: "支払い中", waiting_order: "注文待ち", waiting_food: "料理待ち", eating: "食事中", waiting_payment: "会計待ち", leaving: "退店中", departed: "退店済み" };
           const customer = activeTarget.type === "table"
             ? gameData.customers.find(customer => customer.id === activeTarget.object.customerId) : activeTarget.object;
           const waitingOrders = gameData.orders.filter(order => order.state === "ready").length;
@@ -1389,6 +1542,10 @@
             ? `お客さん ${customer.id}: ${customerStates[customer.state]}`
             : activeTarget.type === "table"
             ? `テーブル ${activeTarget.object.id}: ${customer ? customerStates[customer.state] : tableStates[activeTarget.object.state]}`
+            : activeTarget.type === "register"
+            ? gameData.customers.some(customer => customer.state === "paying")
+              ? "レジ: 支払いを受ける"
+              : "レジ: 支払い待ち"
             : gameData.carriedDirtyTableId
               ? `厨房: 使用済み皿 ${gameData.carriedDirtyTableId} を返却`
               : `厨房: 受け取り可能 ${waitingOrders}件`;
@@ -1463,6 +1620,12 @@
         box(2.2, 1.18, -10.25, 0.06, 0.45, 0.74, [0.58, 0.39, 0.23]);
         box(2.25, 2.12, -10.2, 0.36, 0.16, 0.22, trim);
 
+        box(5, 0.9, -9.35, 1.18, 0.9, 0.48, [0.25, 0.31, 0.29]);
+        box(5, 1.82, -9.35, 1.32, 0.12, 0.58, [0.71, 0.48, 0.22]);
+        box(5, 1.98, -9.35, 0.72, 0.36, 0.22, trim);
+        box(5, 2.02, -9.22, 0.52, 0.24, 0.025, [0.28, 0.57, 0.60]);
+        box(5.72, 1.82, -9.35, 0.1, 0.16, 0.1, [0.18, 0.20, 0.19]);
+
         for (const table of gameData.tables) {
           const { x, z } = table;
           box(x, 0.79, z, 1.22, 0.1, 0.9, table.state === "available" ? tabletop : table.state === "dirty" ? [0.48, 0.36, 0.27] : [0.66, 0.43, 0.22]);
@@ -1514,7 +1677,7 @@
         for (const bubble of customerBubbles.values()) bubble.hidden = true;
         if (gameState !== "running") return;
         for (const customer of gameData.customers) {
-          if (!["waiting", "waiting_order", "waiting_payment"].includes(customer.state)) continue;
+          if (!["waiting", "waiting_order", "waiting_payment", "walking_to_register", "paying"].includes(customer.state)) continue;
           let bubble = customerBubbles.get(customer.id);
           if (!bubble) {
             bubble = customerBubble.cloneNode(true);
@@ -1528,7 +1691,13 @@
 
       function positionCustomerBubble(viewProjection, customer, customerBubble) {
         customerBubble.hidden = true;
-        customerBubble.textContent = { waiting: "案内待ち", waiting_order: "注文待ち", waiting_payment: "会計待ち" }[customer.state];
+        customerBubble.textContent = {
+          waiting: "案内待ち",
+          waiting_order: "注文待ち",
+          waiting_payment: "レジへ案内待ち",
+          walking_to_register: "レジへ移動中",
+          paying: "支払い中",
+        }[customer.state];
         const point = [customer.x, 2.25, customer.z, 1];
         const clip = [0, 0, 0, 0];
         for (let row = 0; row < 4; row += 1) {
@@ -1594,6 +1763,108 @@
         );
         const speed = Math.hypot(velocity[0], velocity[1], velocity[2]);
         return distance < 0.02 && speed < 0.06;
+      }
+
+      function drawMinimap() {
+        const context = minimapContext;
+        const width = minimapCanvas.width;
+        const height = minimapCanvas.height;
+        const mapPoint = (x, z) => ({
+          x: (x + 12.5) / 25 * width,
+          y: (z + 12.5) / 25 * height,
+        });
+
+        context.clearRect(0, 0, width, height);
+        context.fillStyle = "#172625";
+        context.fillRect(0, 0, width, height);
+
+        context.strokeStyle = "#3e514b";
+        context.lineWidth = 1;
+        for (let position = 0; position <= 25; position += 5) {
+          const coordinate = position / 25 * width;
+          context.beginPath();
+          context.moveTo(coordinate, 0);
+          context.lineTo(coordinate, height);
+          context.stroke();
+          context.beginPath();
+          context.moveTo(0, coordinate);
+          context.lineTo(width, coordinate);
+          context.stroke();
+        }
+
+        context.strokeStyle = "#9aae9f";
+        context.lineWidth = 2;
+        context.strokeRect(4, 4, width - 8, height - 8);
+
+        const entrance = mapPoint(0, 12);
+        context.fillStyle = "#d5f17e";
+        context.fillRect(entrance.x - 10, entrance.y - 3, 20, 6);
+        context.fillStyle = "#eaf2df";
+        context.font = "8px sans-serif";
+        context.textAlign = "center";
+        context.fillText("入口", entrance.x, entrance.y + 13);
+
+        for (const table of gameData.tables) {
+          const point = mapPoint(table.x, table.z);
+          context.fillStyle = table.state === "available"
+            ? "#d5f17e"
+            : table.state === "dirty" ? "#d06b63" : "#e7a95a";
+          context.strokeStyle = "#142126";
+          context.lineWidth = 2;
+          context.beginPath();
+          context.arc(point.x, point.y, 9, 0, Math.PI * 2);
+          context.fill();
+          context.stroke();
+          context.fillStyle = "#142126";
+          context.font = "bold 9px sans-serif";
+          context.fillText(table.id, point.x, point.y + 3);
+        }
+
+        for (const location of [gameData.kitchen, gameData.register]) {
+          const point = mapPoint(location.x, location.z);
+          context.fillStyle = "#73b9dc";
+          context.fillRect(point.x - 12, point.y - 8, 24, 16);
+          context.fillStyle = "#142126";
+          context.font = "bold 9px sans-serif";
+          context.textAlign = "center";
+          context.fillText(location.id === "kitchen" ? "厨房" : "レジ", point.x, point.y + 3);
+        }
+
+        for (const customer of gameData.customers) {
+          if (customer.state === "departed") continue;
+          const point = mapPoint(customer.x, customer.z);
+          if (["waiting_order", "waiting_food", "eating", "waiting_payment"].includes(customer.state)) {
+            point.x += 16;
+          }
+          context.fillStyle = customer.state === "waiting_payment"
+            ? "#f08e67"
+            : customer.state === "paying" ? "#73b9dc"
+            : customer.state === "walking_to_register" ? "#b6a0db"
+            : "#dba7a0";
+          context.beginPath();
+          context.arc(point.x, point.y, 6, 0, Math.PI * 2);
+          context.fill();
+          context.strokeStyle = "#142126";
+          context.lineWidth = 1.5;
+          context.stroke();
+        }
+
+        const playerPoint = mapPoint(player.x, player.z);
+        context.save();
+        context.translate(playerPoint.x, playerPoint.y);
+        context.rotate(-player.yaw);
+        context.fillStyle = "#ffffff";
+        context.beginPath();
+        context.moveTo(0, -9);
+        context.lineTo(7, 7);
+        context.lineTo(0, 4);
+        context.lineTo(-7, 7);
+        context.closePath();
+        context.fill();
+        context.strokeStyle = "#142126";
+        context.lineWidth = 1.5;
+        context.stroke();
+        context.restore();
       }
 
       function keepCameraInsideRoom(position, velocity) {
@@ -1672,10 +1943,11 @@
         }
         updateInteractionGuide(eye, target);
         const viewProjection = multiply(
-          perspective(Math.PI / 3.2, canvas.width / canvas.height, 0.1, 260),
+          perspective(fieldOfView, canvas.width / canvas.height, 0.1, 260),
           lookAt(eye, target),
         );
         updateCustomerBubble(viewProjection);
+        drawMinimap();
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.uniformMatrix4fv(uniforms.viewProjection, false, viewProjection);
 
