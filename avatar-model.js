@@ -155,7 +155,7 @@
     return canvas;
   }
 
-  function parts(avatar, stride = 0, pose = avatar.pose || "standing") {
+  function buildPoseParts(avatar, stride, pose) {
     const result = [];
     const add = (mesh, position, scale, hex, rotation = [0, 0, 0]) => {
       result.push({ mesh, position, scale, color: color(hex), rotation });
@@ -177,24 +177,25 @@
     const addJoint = (position, radius, hex) => add("sphere", position, [radius, radius, radius], hex);
 
     const hipsY = pose === "sitting" ? 0.91 : 0.98;
-    const shoulderY = hipsY + 0.62;
+    const bodyBob = Math.abs(stride) * 0.018;
+    const shoulderY = hipsY + 0.62 + bodyBob;
     const neckY = shoulderY + 0.16;
     const headCenterY = neckY + 0.31;
     const headScale = avatar.headScale || 1;
     const pelvisScaleY = pose === "sitting" ? 0.17 : 0.15;
 
     add("cube", [0, hipsY, 0], [0.30, pelvisScaleY, 0.15], avatar.bottomColor);
-    add("sphere", [0, hipsY + 0.22, 0], [0.26, 0.20, 0.14], avatar.outfitColor);
-    add("sphere", [0, hipsY + 0.47, 0], [0.32, 0.245, 0.16], avatar.outfitColor);
+    add("sphere", [0, hipsY + 0.22 + bodyBob * 0.4, 0], [0.26, 0.20, 0.14], avatar.outfitColor);
+    add("sphere", [0, hipsY + 0.47 + bodyBob, 0], [0.32, 0.245, 0.16], avatar.outfitColor);
     add("sphere", [0, shoulderY - 0.015, 0], [0.36, 0.085, 0.15], avatar.outfitColor);
 
     if (avatar.outfitStyle === "uniform") {
-      add("cube", [0, hipsY + 0.25, 0.147], [0.14, 0.12, 0.018], "#f4ead1");
-      add("cube", [0, hipsY + 0.47, 0.162], [0.095, 0.11, 0.018], "#f4ead1");
-      add("cube", [0, hipsY + 0.35, 0.17], [0.012, 0.19, 0.01], avatar.outfitColor);
+      add("cube", [0, hipsY + 0.25 + bodyBob * 0.4, 0.147], [0.14, 0.12, 0.018], "#f4ead1");
+      add("cube", [0, hipsY + 0.47 + bodyBob, 0.162], [0.095, 0.11, 0.018], "#f4ead1");
+      add("cube", [0, hipsY + 0.35 + bodyBob * 0.7, 0.17], [0.012, 0.19, 0.01], avatar.outfitColor);
     } else if (avatar.outfitStyle === "formal") {
-      add("cube", [0, hipsY + 0.40, 0.169], [0.105, 0.20, 0.018], "#f1e9d8");
-      add("cube", [0, hipsY + 0.35, 0.19], [0.04, 0.10, 0.012], "#9c5145");
+      add("cube", [0, hipsY + 0.40 + bodyBob * 0.8, 0.169], [0.105, 0.20, 0.018], "#f1e9d8");
+      add("cube", [0, hipsY + 0.35 + bodyBob * 0.7, 0.19], [0.04, 0.10, 0.012], "#9c5145");
     }
 
     for (const side of [-1, 1]) {
@@ -207,10 +208,10 @@
         ankle = [side * 0.19, 0.23, 0.39];
         foot = [side * 0.19, 0.105, 0.52];
       } else {
-        const gait = stride * 0.09 * side;
-        knee = [side * 0.19 + gait, 0.55, 0];
-        ankle = [side * 0.19 - gait, 0.16, 0];
-        foot = [side * 0.19 - gait, 0.09, 0.10];
+        const gait = stride * 0.16 * side;
+        knee = [side * 0.19, 0.55, gait];
+        ankle = [side * 0.19, 0.16, -gait * 0.45];
+        foot = [side * 0.19, 0.09, 0.10 - gait * 0.45];
       }
 
       addSegment(hip, knee, 0.15, 0.16, avatar.bottomColor, "cube");
@@ -221,15 +222,16 @@
       add("sphere", [foot[0], foot[1] - 0.05, foot[2] + 0.01], [0.105, 0.018, 0.13], "#ece9d8");
 
       const shoulder = [side * 0.30, shoulderY - 0.035, 0];
+      const armSwing = -stride * 0.13 * side;
       const elbow = pose === "sitting"
         ? [side * 0.36, shoulderY - 0.32, 0.08]
-        : [side * 0.36, shoulderY - 0.31, 0.025];
+        : [side * 0.36, shoulderY - 0.31, 0.025 + armSwing];
       const wrist = pose === "sitting"
         ? [side * 0.24, hipsY - 0.015, 0.29]
-        : [side * 0.35, shoulderY - 0.57, 0.055];
+        : [side * 0.35, shoulderY - 0.57, 0.055 + armSwing * 0.8];
       const hand = pose === "sitting"
         ? [side * 0.19, hipsY - 0.06, 0.37]
-        : [side * 0.35, shoulderY - 0.66, 0.075];
+        : [side * 0.35, shoulderY - 0.66, 0.075 + armSwing * 0.65];
       addJoint(shoulder, 0.075, avatar.outfitColor);
       addSegment(shoulder, elbow, 0.075, 0.08, avatar.outfitColor, "cube");
       addJoint(elbow, 0.065, avatar.skinTone);
@@ -274,6 +276,26 @@
     }
 
     return result;
+  }
+
+  function parts(avatar, stride = 0, pose = avatar.pose || "standing", sitProgress = pose === "sitting" ? 1 : 0) {
+    const progress = Math.max(0, Math.min(1, sitProgress));
+    if (progress === 0) return buildPoseParts(avatar, stride, "standing");
+    if (progress === 1) return buildPoseParts(avatar, 0, "sitting");
+
+    const standing = buildPoseParts(avatar, stride, "standing");
+    const sitting = buildPoseParts(avatar, 0, "sitting");
+    return standing.map((part, index) => {
+      const seatedPart = sitting[index];
+      const blend = (from, to) => from.map((value, axis) => value + (to[axis] - value) * progress);
+      return {
+        mesh: part.mesh,
+        position: blend(part.position, seatedPart.position),
+        scale: blend(part.scale, seatedPart.scale),
+        color: blend(part.color, seatedPart.color),
+        rotation: blend(part.rotation || [0, 0, 0], seatedPart.rotation || [0, 0, 0]),
+      };
+    });
   }
 
   function chairParts() {

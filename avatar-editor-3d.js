@@ -400,7 +400,12 @@
     return window.KaedeAvatarModel.normalize({ [role]: avatar })[role];
   }
 
-  function render() {
+  let sittingProgress = readAvatar().pose === "sitting" ? 1 : 0;
+  let previousFrame = 0;
+
+  function render(timestamp) {
+    const deltaTime = Math.min((timestamp - previousFrame) / 1000 || 0, 0.05);
+    previousFrame = timestamp;
     resize();
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const eye = [
@@ -417,12 +422,17 @@
     draw(meshes.cube, modelMatrix([0, -0.035, 0], [1.5, 0.035, 1.5]), [0.20, 0.31, 0.29]);
     draw(meshes.sphere, modelMatrix([0, 0.04, 0], [0.72, 0.06, 0.72]), [0.78, 0.71, 0.55]);
     const avatar = readAvatar();
-    if (avatar.pose === "sitting") {
+    const targetProgress = avatar.pose === "sitting" ? 1 : 0;
+    const transitionStep = deltaTime / 0.7;
+    sittingProgress += Math.max(-transitionStep, Math.min(transitionStep, targetProgress - sittingProgress));
+    const easedProgress = sittingProgress * sittingProgress * (3 - 2 * sittingProgress);
+    const role = document.querySelector('[data-role][aria-pressed="true"]')?.dataset.role;
+    if (role === "customer") {
       for (const part of window.KaedeAvatarModel.chairParts()) {
         draw(meshes[part.mesh], modelMatrix(part.position, part.scale), part.color);
       }
     }
-    for (const part of window.KaedeAvatarModel.parts(avatar)) {
+    for (const part of window.KaedeAvatarModel.parts(avatar, 0, avatar.pose, easedProgress)) {
       if (part.mesh === "face") {
         drawFace(part, avatar);
       } else {
