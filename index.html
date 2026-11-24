@@ -162,6 +162,17 @@
       line-height: 1.7;
     }
 
+    .editor-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: #d5f17e;
+      font-size: 11px;
+      pointer-events: auto;
+      text-decoration: none;
+    }
+
+    .editor-link:hover { text-decoration: underline; }
+
     #error {
       position: fixed;
       inset: 0;
@@ -207,10 +218,12 @@
     <div class="control"><span>視点を回す</span><kbd>マウス移動</kbd></div>
     <div class="control"><span>カメラ距離（三人称）</span><kbd>ホイール</kbd></div>
     <p class="hint" id="view-hint">画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動してください。</p>
+    <a class="editor-link" href="./avatar-editor.html">アバター編集ツール →</a>
   </aside>
 
   <div id="error" role="alert">このブラウザーではWebGLを利用できません。<br>WebGLに対応したブラウザーで開いてください。</div>
 
+  <script src="./avatar-model.js"></script>
   <script>
     (() => {
       const canvas = document.querySelector("#game");
@@ -223,15 +236,18 @@
       const vertexSource = `
         attribute vec3 aPosition;
         attribute vec3 aNormal;
+        attribute vec2 aUv;
         uniform mat4 uViewProjection;
         uniform mat4 uModel;
         uniform vec3 uColor;
         varying float vLight;
         varying vec3 vColor;
+        varying vec2 vUv;
         void main() {
           vec3 normal = normalize(mat3(uModel) * aNormal);
           vLight = 0.42 + 0.58 * max(dot(normal, normalize(vec3(-0.4, 0.85, 0.35))), 0.0);
           vColor = uColor;
+          vUv = aUv;
           gl_Position = uViewProjection * uModel * vec4(aPosition, 1.0);
         }
       `;
@@ -240,8 +256,17 @@
         precision mediump float;
         varying float vLight;
         varying vec3 vColor;
+        varying vec2 vUv;
+        uniform sampler2D uTexture;
+        uniform bool uUseTexture;
         void main() {
-          gl_FragColor = vec4(vColor * vLight, 1.0);
+          if (uUseTexture) {
+            vec4 texel = texture2D(uTexture, vUv);
+            if (texel.a < 0.04) discard;
+            gl_FragColor = vec4(texel.rgb * vLight, texel.a);
+          } else {
+            gl_FragColor = vec4(vColor * vLight, 1.0);
+          }
         }
       `;
 
@@ -269,11 +294,14 @@
       const attributes = {
         position: gl.getAttribLocation(program, "aPosition"),
         normal: gl.getAttribLocation(program, "aNormal"),
+        uv: gl.getAttribLocation(program, "aUv"),
       };
       const uniforms = {
         viewProjection: gl.getUniformLocation(program, "uViewProjection"),
         model: gl.getUniformLocation(program, "uModel"),
         color: gl.getUniformLocation(program, "uColor"),
+        useTexture: gl.getUniformLocation(program, "uUseTexture"),
+        texture: gl.getUniformLocation(program, "uTexture"),
       };
 
       function createMesh(vertices) {
@@ -302,6 +330,24 @@
         for (const [normal, corners] of faces) {
           addTriangle(vertices, corners[0], corners[1], corners[2], normal);
           addTriangle(vertices, corners[0], corners[2], corners[3], normal);
+        }
+        return createMesh(vertices);
+      }
+
+      function createCylinder(segments) {
+        const vertices = [];
+        for (let segment = 0; segment < segments; segment++) {
+          const angle0 = 2 * Math.PI * segment / segments;
+          const angle1 = 2 * Math.PI * (segment + 1) / segments;
+          const a = [Math.cos(angle0), -1, Math.sin(angle0)];
+          const b = [Math.cos(angle1), -1, Math.sin(angle1)];
+          const c = [Math.cos(angle1), 1, Math.sin(angle1)];
+          const d = [Math.cos(angle0), 1, Math.sin(angle0)];
+          const normal = [Math.cos((angle0 + angle1) / 2), 0, Math.sin((angle0 + angle1) / 2)];
+          addTriangle(vertices, a, b, c, normal);
+          addTriangle(vertices, a, c, d, normal);
+          addTriangle(vertices, [0, -1, 0], b, a, [0, -1, 0]);
+          addTriangle(vertices, [0, 1, 0], d, c, [0, 1, 0]);
         }
         return createMesh(vertices);
       }
@@ -364,8 +410,49 @@
 
       const cube = createCube();
       const sphere = createSphere(16, 10);
+      const cylinder = createCylinder(20);
       const ground = createPlane(200);
       const grid = createGrid();
+
+      function createFacePatch() {
+        const vertices = [];
+        const columns = 32;
+        const rows = 36;
+        const minX = -0.23;
+        const minY = -0.17;
+        const width = 0.46;
+        const height = 0.34;
+        const vertex = (column, row) => {
+          const u = column / columns;
+          const v = row / rows;
+          const x = minX + u * width;
+          const y = minY + v * height;
+          const nx = x / 0.32;
+          const ny = y / 0.27;
+          const nz = Math.sqrt(Math.max(0.01, 1 - nx * nx - ny * ny));
+          const normal = normalize([nx / 0.32, ny / 0.27, nz / 0.245]);
+          return [x, y, 0.245 * nz + 0.0015, ...normal, u, v];
+        };
+        const triangle = (a, b, c) => vertices.push(...a, ...b, ...c);
+        for (let row = 0; row < rows; row++) {
+          for (let column = 0; column < columns; column++) {
+            const bottomLeft = vertex(column, row);
+            const bottomRight = vertex(column + 1, row);
+            const topRight = vertex(column + 1, row + 1);
+            const topLeft = vertex(column, row + 1);
+            triangle(bottomLeft, bottomRight, topRight);
+            triangle(bottomLeft, topRight, topLeft);
+          }
+        }
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+        return { buffer, count: vertices.length / 8 };
+      }
+
+      const faceMesh = createFacePatch();
+      let faceTexture;
+      let faceTextureKey = "";
 
       function identity() {
         return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -418,6 +505,17 @@
         matrix[6] = sine;
         matrix[9] = -sine;
         matrix[10] = cosine;
+        return matrix;
+      }
+
+      function rotationZ(angle) {
+        const matrix = identity();
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        matrix[0] = cosine;
+        matrix[1] = sine;
+        matrix[4] = -sine;
+        matrix[5] = cosine;
         return matrix;
       }
 
@@ -474,12 +572,60 @@
         gl.enableVertexAttribArray(attributes.normal);
         gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 24, 0);
         gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 24, 12);
+        gl.uniform1i(uniforms.useTexture, 0);
         gl.uniformMatrix4fv(uniforms.model, false, model);
         gl.uniform3fv(uniforms.color, color);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       }
 
+      function drawFace(part, avatar, model) {
+        const key = JSON.stringify([
+          avatar.hairColor, avatar.eyeScale, avatar.eyeSpacing,
+          avatar.eyeHeight, avatar.cheekAmount,
+        ]);
+        if (key !== faceTextureKey) {
+          if (faceTexture) gl.deleteTexture(faceTexture);
+          faceTexture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, faceTexture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, window.KaedeAvatarModel.faceTexture(avatar));
+          faceTextureKey = key;
+        }
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, faceMesh.buffer);
+        gl.enableVertexAttribArray(attributes.position);
+        gl.enableVertexAttribArray(attributes.normal);
+        gl.enableVertexAttribArray(attributes.uv);
+        gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 32, 12);
+        gl.vertexAttribPointer(attributes.uv, 2, gl.FLOAT, false, 32, 24);
+        gl.uniformMatrix4fv(uniforms.model, false, model);
+        gl.uniform3fv(uniforms.color, [1, 1, 1]);
+        gl.uniform1i(uniforms.useTexture, 1);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, faceTexture);
+        gl.uniform1i(uniforms.texture, 0);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLES, 0, faceMesh.count);
+        gl.disable(gl.BLEND);
+        gl.uniform1i(uniforms.useTexture, 0);
+      }
+
       const player = { x: 0, z: 0, yaw: 0 };
+      let playerAvatar = window.KaedeAvatarModel.defaults.player;
+      try {
+        const savedAvatars = localStorage.getItem("kaede-dining-avatars-v1");
+        if (savedAvatars) {
+          playerAvatar = window.KaedeAvatarModel.normalize(JSON.parse(savedAvatars)).player;
+        }
+      } catch (error) {
+        console.warn("Could not load the saved player avatar.", error);
+      }
       const keys = new Set();
       const pointerStatus = document.querySelector("#pointer-status");
       const modeToggle = document.querySelector("#mode-toggle");
@@ -803,24 +949,39 @@
           const stride = inputLength > 0 ? Math.sin(animationTime) : 0;
           const base = translation(player.x, 0, player.z);
           const facing = multiply(base, rotationY(player.yaw));
-          const part = (mesh, position, scale, color, angle = 0) => {
+          const part = (mesh, position, scale, color, rotation = [0, 0, 0]) => {
             const transform = multiply(
-              multiply(facing, translation(position[0], position[1], position[2])),
-              multiply(rotationX(angle), scaling(scale[0], scale[1], scale[2])),
+              multiply(
+                multiply(
+                  multiply(
+                    multiply(facing, translation(position[0], position[1], position[2])),
+                    rotationZ(rotation[2]),
+                  ),
+                  rotationX(rotation[0]),
+                ),
+                rotationY(rotation[1]),
+              ),
+              scaling(scale[0], scale[1], scale[2]),
             );
             draw(mesh, transform, color);
           };
-
-          part(cube, [0, 0.95, 0], [0.43, 0.61, 0.27], [0.28, 0.55, 0.72]);
-          part(sphere, [0, 1.82, 0], [0.34, 0.37, 0.34], [0.95, 0.76, 0.58]);
-          part(cube, [0, 1.04, 0.31], [0.27, 0.31, 0.12], [0.13, 0.35, 0.42]);
-          part(cube, [0, 1.25, 0.34], [0.16, 0.06, 0.04], [0.91, 0.67, 0.40]);
-          part(cube, [-0.52, 0.99, 0], [0.15, 0.47, 0.16], [0.88, 0.70, 0.52], stride * 0.22);
-          part(cube, [0.52, 0.99, 0], [0.15, 0.47, 0.16], [0.88, 0.70, 0.52], -stride * 0.22);
-          part(cube, [-0.22, 0.34, 0], [0.19, 0.38, 0.21], [0.20, 0.29, 0.35], -stride * 0.24);
-          part(cube, [0.22, 0.34, 0], [0.19, 0.38, 0.21], [0.20, 0.29, 0.35], stride * 0.24);
-          part(cube, [-0.22, 0.07, -stride * 0.055], [0.21, 0.10, 0.31], [0.14, 0.19, 0.22]);
-          part(cube, [0.22, 0.07, stride * 0.055], [0.21, 0.10, 0.31], [0.14, 0.19, 0.22]);
+          for (const avatarPart of window.KaedeAvatarModel.parts(playerAvatar, stride, "standing")) {
+            if (avatarPart.mesh === "face") {
+              const transform = multiply(
+                multiply(facing, translation(...avatarPart.position)),
+                scaling(...avatarPart.scale),
+              );
+              drawFace(avatarPart, playerAvatar, transform);
+            } else {
+              part(
+                avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder : sphere,
+                avatarPart.position,
+                avatarPart.scale,
+                avatarPart.color,
+                avatarPart.rotation,
+              );
+            }
+          }
         }
 
         requestAnimationFrame(render);

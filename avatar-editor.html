@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b20">
+  <title>アバター編集 — KAEDE DINING</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Noto Sans JP", "Yu Gothic", sans-serif;
+      color: #eef4ed;
+      background: #101b20;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% -10%, #35564a 0%, #1a2c2d 42%, #101b20 80%);
+    }
+
+    button, input, select { font: inherit; }
+    button, select, input[type="color"] { cursor: pointer; }
+
+    .page {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 28px 0 36px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 36px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border: 1px solid #d5f17e66;
+      border-radius: 12px;
+      background: #d5f17e12;
+      color: #d5f17e;
+      font-size: 19px;
+    }
+
+    .brand-name {
+      margin: 0;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .19em;
+    }
+
+    .brand-caption {
+      margin: 4px 0 0;
+      color: #9aaca7;
+      font-size: 10px;
+      letter-spacing: .11em;
+    }
+
+    .back-link {
+      color: #d5f17e;
+      font-size: 13px;
+      text-decoration: none;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid #d5f17e; outline-offset: 3px; }
+
+    .intro { margin-bottom: 24px; }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #c9ef74;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .16em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 36px);
+      letter-spacing: .04em;
+    }
+
+    .intro p:last-child {
+      margin: 10px 0 0;
+      color: #a9b8b0;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .editor {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, .82fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .panel {
+      border: 1px solid #d9e8d322;
+      border-radius: 20px;
+      background: #142126d9;
+      box-shadow: 0 18px 55px #0610124a;
+    }
+
+    .preview-panel {
+      display: flex;
+      min-height: 590px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 40%, #315246 0%, #1a302f 43%, #142126 100%);
+    }
+
+    .preview-heading {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-heading h2 {
+      margin: 0;
+      font-size: 12px;
+      letter-spacing: .14em;
+    }
+
+    .live-badge {
+      padding: 6px 9px;
+      border: 1px solid #d5f17e44;
+      border-radius: 99px;
+      color: #d5f17e;
+      font-size: 10px;
+      letter-spacing: .08em;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      display: grid;
+      width: min(100%, 430px);
+      flex: 1;
+      min-height: 390px;
+      place-items: center;
+    }
+
+    #avatar-preview {
+      display: none;
+    }
+
+    #avatar-preview3d {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #avatar-preview3d:active { cursor: grabbing; }
+
+    .preview-name {
+      margin: 8px 0 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: .06em;
+    }
+
+    .preview-role {
+      margin: 6px 0 0;
+      color: #a9b8b0;
+      font-size: 11px;
+      letter-spacing: .14em;
+    }
+
+    .form-panel { padding: 22px; }
+
+    .section-label {
+      margin: 0 0 12px;
+      color: #a9b8b0;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .15em;
+    }
+
+    .role-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      padding: 5px;
+      border: 1px solid #d9e8d322;
+      border-radius: 11px;
+      background: #0c171a;
+    }
+
+    .role-switch button, .preset-button, .action-button {
+      min-height: 40px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: #b7c5bd;
+      font-size: 12px;
+    }
+
+    .role-switch button[aria-pressed="true"] {
+      border-color: #d5f17e44;
+      background: #d5f17e16;
+      color: #d5f17e;
+    }
+
+    .form-divider {
+      height: 1px;
+      margin: 21px 0;
+      border: 0;
+      background: #d9e8d31c;
+    }
+
+    .fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px 12px;
+    }
+
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+
+    .face-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px 12px;
+      padding: 14px;
+      border: 1px solid #d9e8d322;
+      border-radius: 10px;
+      background: #0c171a66;
+    }
+
+    .face-controls-title {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: #a9b8b0;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .13em;
+    }
+
+    .range-field label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+
+    .range-field output {
+      color: #c9ef74;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .range-field input {
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      accent-color: #c9ef74;
+    }
+
+    .field label, .field-label {
+      display: block;
+      margin-bottom: 7px;
+      color: #dfe8df;
+      font-size: 12px;
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 11px;
+      border: 1px solid #d9e8d32b;
+      border-radius: 8px;
+      background: #0c171a;
+      color: #eef4ed;
+    }
+
+    .color-control {
+      display: flex;
+      height: 42px;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 9px;
+      border: 1px solid #d9e8d32b;
+      border-radius: 8px;
+      background: #0c171a;
+    }
+
+    .color-control input {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+    }
+
+    .color-control output {
+      color: #a9b8b0;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .preset-button {
+      min-height: 36px;
+      border-color: #d9e8d329;
+      font-size: 11px;
+    }
+
+    .preset-button:hover, .action-button.secondary:hover {
+      border-color: #d5f17e77;
+      color: #d5f17e;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-top: 21px;
+    }
+
+    .action-button {
+      min-height: 44px;
+      border-color: #d9e8d329;
+    }
+
+    .action-button.primary {
+      border-color: #d5f17e55;
+      background: #d5f17e18;
+      color: #d5f17e;
+    }
+
+    .action-button.primary:hover { background: #d5f17e29; }
+
+    .save-status {
+      min-height: 18px;
+      margin: 10px 0 0;
+      color: #a9b8b0;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .footnote {
+      margin: 18px 0 0;
+      color: #82948c;
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 760px) {
+      .editor { grid-template-columns: 1fr; }
+      .preview-panel { min-height: 500px; }
+      .canvas-wrap { min-height: 340px; }
+    }
+
+    @media (max-width: 480px) {
+      .page { width: min(100% - 28px, 540px); padding-top: 18px; }
+      .topbar { margin-bottom: 28px; }
+      .brand-caption { font-size: 8px; }
+      .preview-panel, .form-panel { padding: 17px; }
+      .preview-panel { min-height: 440px; }
+      .canvas-wrap { min-height: 300px; }
+      .fields { gap: 13px 9px; }
+      .presets { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="brand" href="./index.html" aria-label="KAEDE DINING ゲームに戻る">
+        <span class="brand-mark" aria-hidden="true">✳</span>
+        <span>
+          <span class="brand-name">KAEDE DINING</span>
+          <span class="brand-caption" style="display:block">AVATAR WORKSHOP</span>
+        </span>
+      </a>
+      <a class="back-link" href="./index.html">← ゲームに戻る</a>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">PROTOTYPE · CHARACTER CUSTOMIZATION</p>
+      <h1 id="page-title">アバター編集</h1>
+      <p>プレイヤーとお客さんの見た目をカスタマイズします。変更内容はこのブラウザーに自動保存されます。</p>
+    </section>
+
+    <section class="editor" aria-label="アバター編集ツール">
+      <div class="panel preview-panel">
+        <div class="preview-heading">
+          <h2>3D MODEL PREVIEW</h2>
+          <span class="live-badge">リアルタイム反映</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="avatar-preview3d" width="420" height="500" role="img" aria-label="アバターの3Dプレビュー"></canvas>
+          <canvas id="avatar-preview" width="420" height="500" aria-hidden="true"></canvas>
+        </div>
+        <p class="preview-role" style="margin:0">ドラッグで回転 · ホイールで拡大縮小</p>
+        <div>
+          <p class="preview-name" id="preview-name">スタッフ</p>
+          <p class="preview-role" id="preview-role">PLAYER AVATAR</p>
+        </div>
+      </div>
+
+      <form class="panel form-panel" id="avatar-form">
+        <p class="section-label">EDITING TARGET</p>
+        <div class="role-switch" role="group" aria-label="編集するアバター">
+          <button type="button" data-role="player" aria-pressed="true">プレイヤー</button>
+          <button type="button" data-role="customer" aria-pressed="false">お客さん</button>
+        </div>
+
+        <hr class="form-divider">
+        <p class="section-label">APPEARANCE</p>
+        <div class="fields">
+          <div class="field full">
+            <label for="avatar-name">名前</label>
+            <input class="text-input" id="avatar-name" name="name" maxlength="16" value="スタッフ" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="skin-tone">肌の色</label>
+            <select class="select-input" id="skin-tone" name="skinTone">
+              <option value="#f2c9a5">ライト</option>
+              <option value="#d9a77f">ミディアム</option>
+              <option value="#ae7455">ブラウン</option>
+              <option value="#704936">ディープ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hair-style">髪型</label>
+            <select class="select-input" id="hair-style" name="hairStyle">
+              <option value="short">ショート</option>
+              <option value="long">ロング</option>
+              <option value="curly">カール</option>
+              <option value="bun">おだんご</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hair-color">髪の色</label>
+            <div class="color-control">
+              <input id="hair-color" name="hairColor" type="color" value="#3c2923" aria-label="髪の色を選択">
+              <output for="hair-color">#3C2923</output>
+            </div>
+          </div>
+          <div class="field">
+            <label for="outfit-style">服装</label>
+            <select class="select-input" id="outfit-style" name="outfitStyle">
+              <option value="uniform">スタッフ制服</option>
+              <option value="casual">カジュアル</option>
+              <option value="formal">フォーマル</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="outfit-color">服の色</label>
+            <div class="color-control">
+              <input id="outfit-color" name="outfitColor" type="color" value="#287a68" aria-label="服の色を選択">
+              <output for="outfit-color">#287A68</output>
+            </div>
+          </div>
+          <div class="field">
+            <label for="bottom-color">ボトムスの色</label>
+            <div class="color-control">
+              <input id="bottom-color" name="bottomColor" type="color" value="#273747" aria-label="ボトムスの色を選択">
+              <output for="bottom-color">#273747</output>
+            </div>
+          </div>
+          <div class="field">
+            <label for="accessory">アクセサリー</label>
+            <select class="select-input" id="accessory" name="accessory">
+              <option value="none">なし</option>
+              <option value="glasses">メガネ</option>
+              <option value="hat">帽子</option>
+            </select>
+          </div>
+          <div class="field full" id="pose-field" hidden>
+            <label for="avatar-pose">お客さんの姿勢</label>
+            <select class="select-input" id="avatar-pose" name="pose">
+              <option value="sitting">椅子に座る</option>
+              <option value="standing">立つ</option>
+            </select>
+          </div>
+          <div class="field full">
+            <div class="face-controls" aria-label="顔の造形パラメーター">
+              <p class="face-controls-title">FACE SHAPE</p>
+              <div class="range-field">
+                <label for="head-scale">頭の大きさ <output data-for="head-scale"></output></label>
+                <input id="head-scale" name="headScale" type="range" min="0.85" max="1.2" step="0.01">
+              </div>
+              <div class="range-field">
+                <label for="eye-scale">目の大きさ <output data-for="eye-scale"></output></label>
+                <input id="eye-scale" name="eyeScale" type="range" min="0.65" max="1.55" step="0.01">
+              </div>
+              <div class="range-field">
+                <label for="eye-spacing">目の間隔 <output data-for="eye-spacing"></output></label>
+                <input id="eye-spacing" name="eyeSpacing" type="range" min="0.7" max="1.4" step="0.01">
+              </div>
+              <div class="range-field">
+                <label for="eye-height">目の高さ <output data-for="eye-height"></output></label>
+                <input id="eye-height" name="eyeHeight" type="range" min="-0.08" max="0.08" step="0.005">
+              </div>
+              <div class="range-field">
+                <label for="cheek-amount">頬の赤み <output data-for="cheek-amount"></output></label>
+                <input id="cheek-amount" name="cheekAmount" type="range" min="0" max="1" step="0.01">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="form-divider">
+        <p class="section-label">QUICK PRESETS</p>
+        <div class="presets">
+          <button class="preset-button" type="button" data-preset="classic">クラシック</button>
+          <button class="preset-button" type="button" data-preset="garden">ガーデン</button>
+          <button class="preset-button" type="button" data-preset="sunset">サンセット</button>
+        </div>
+
+        <div class="actions">
+          <button class="action-button secondary" type="button" id="reset-button">初期設定に戻す</button>
+          <button class="action-button primary" type="button" id="export-button">JSONを書き出す</button>
+        </div>
+        <p class="save-status" id="save-status" aria-live="polite">変更は自動保存されます</p>
+        <p class="footnote">プレイヤーの設定はゲーム本編の3Dモデルにも反映されます。お客さんの設定は保存され、客キャラクター実装時に利用できます。</p>
+      </form>
+    </section>
+  </main>
+
+  <script src="./avatar-model.js"></script>
+  <script>
+    (() => {
+      const STORAGE_KEY = "kaede-dining-avatars-v1";
+      const defaults = window.KaedeAvatarModel.defaults;
+      const presets = window.KaedeAvatarModel.presets;
+      const form = document.querySelector("#avatar-form");
+      const canvas = document.querySelector("#avatar-preview");
+      const context = canvas.getContext("2d");
+      const status = document.querySelector("#save-status");
+      const fields = [...form.querySelectorAll("[name]")];
+      let activeRole = "player";
+      let avatars = loadAvatars();
+
+      function loadAvatars() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (!stored || typeof stored !== "object") return window.KaedeAvatarModel.normalize(defaults);
+          return window.KaedeAvatarModel.normalize(stored);
+        } catch (error) {
+          console.warn("Could not load saved avatar settings.", error);
+          return window.KaedeAvatarModel.normalize(defaults);
+        }
+      }
+
+      function currentAvatar() {
+        return avatars[activeRole];
+      }
+
+      function updateForm() {
+        const avatar = currentAvatar();
+        for (const field of fields) {
+          if (field.name in avatar) field.value = avatar[field.name];
+          updateColorOutput(field);
+          updateRangeOutput(field);
+        }
+        document.querySelector("#pose-field").hidden = activeRole !== "customer";
+        document.querySelectorAll("[data-role]").forEach(button => {
+          button.setAttribute("aria-pressed", String(button.dataset.role === activeRole));
+        });
+        document.querySelector("#preview-name").textContent = avatar.name || (activeRole === "player" ? "スタッフ" : "お客さん");
+        document.querySelector("#preview-role").textContent = activeRole === "player" ? "PLAYER AVATAR" : "CUSTOMER AVATAR";
+        canvas.setAttribute("aria-label", `${document.querySelector("#preview-name").textContent}のアバタープレビュー`);
+        drawAvatar(avatar);
+      }
+
+      function updateColorOutput(field) {
+        if (field.type !== "color") return;
+        const output = document.querySelector(`output[for="${field.id}"]`);
+        if (output) output.value = field.value.toUpperCase();
+      }
+
+      function updateRangeOutput(field) {
+        if (field.type !== "range") return;
+        const output = document.querySelector(`output[data-for="${field.id}"]`);
+        if (output) output.value = Number(field.value).toFixed(2);
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(avatars));
+          status.textContent = "このブラウザーに保存しました";
+        } catch (error) {
+          console.error("Could not save avatar settings.", error);
+          status.textContent = "保存できませんでした。ブラウザー設定をご確認ください";
+        }
+      }
+
+      function drawAvatar(avatar) {
+        const ctx = context;
+        const { width, height } = canvas;
+        ctx.clearRect(0, 0, width, height);
+
+        const shadow = ctx.createRadialGradient(210, 424, 12, 210, 424, 122);
+        shadow.addColorStop(0, "#07131188");
+        shadow.addColorStop(1, "#07131100");
+        ctx.fillStyle = shadow;
+        ctx.beginPath();
+        ctx.ellipse(210, 425, 126, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const skin = avatar.skinTone;
+        const hair = avatar.hairColor;
+        const clothes = avatar.outfitColor;
+        const bottoms = avatar.bottomColor;
+
+        ctx.fillStyle = "#182c2c";
+        ctx.beginPath();
+        ctx.roundRect(34, 26, 352, 438, 170);
+        ctx.fill();
+        ctx.strokeStyle = "#d5f17e24";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#e3d3ad";
+        ctx.beginPath();
+        ctx.ellipse(210, 415, 92, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Legs and shoes
+        ctx.fillStyle = bottoms;
+        ctx.beginPath();
+        ctx.roundRect(151, 322, 51, 77, 18);
+        ctx.roundRect(218, 322, 51, 77, 18);
+        ctx.fill();
+        ctx.fillStyle = "#182329";
+        ctx.beginPath();
+        ctx.ellipse(174, 399, 37, 13, -0.08, 0, Math.PI * 2);
+        ctx.ellipse(247, 399, 37, 13, 0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#eef0db";
+        ctx.beginPath();
+        ctx.ellipse(174, 404, 27, 4, -0.08, 0, Math.PI * 2);
+        ctx.ellipse(247, 404, 27, 4, 0.08, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body and arms
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.roundRect(112, 195, 43, 123, 21);
+        ctx.roundRect(265, 195, 43, 123, 21);
+        ctx.fill();
+        ctx.fillStyle = clothes;
+        ctx.beginPath();
+        ctx.moveTo(157, 184);
+        ctx.quadraticCurveTo(210, 163, 263, 184);
+        ctx.lineTo(284, 319);
+        ctx.quadraticCurveTo(210, 340, 136, 319);
+        ctx.closePath();
+        ctx.fill();
+
+        if (avatar.outfitStyle === "uniform") {
+          ctx.fillStyle = "#f4ead1";
+          ctx.beginPath();
+          ctx.moveTo(194, 183);
+          ctx.lineTo(210, 208);
+          ctx.lineTo(226, 183);
+          ctx.lineTo(220, 244);
+          ctx.lineTo(200, 244);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#f4ead1";
+          ctx.beginPath();
+          ctx.roundRect(171, 252, 78, 64, 10);
+          ctx.fill();
+          ctx.strokeStyle = `${clothes}99`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(210, 253);
+          ctx.lineTo(210, 316);
+          ctx.stroke();
+        } else if (avatar.outfitStyle === "formal") {
+          ctx.fillStyle = "#ece6d4";
+          ctx.beginPath();
+          ctx.moveTo(201, 182);
+          ctx.lineTo(210, 204);
+          ctx.lineTo(219, 182);
+          ctx.lineTo(215, 232);
+          ctx.lineTo(205, 232);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#9c5145";
+          ctx.beginPath();
+          ctx.moveTo(210, 204);
+          ctx.lineTo(218, 220);
+          ctx.lineTo(210, 251);
+          ctx.lineTo(202, 220);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Neck, ears, and head
+        ctx.fillStyle = skin;
+        ctx.beginPath();
+        ctx.roundRect(192, 155, 36, 48, 13);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(151, 111, 12, 19, 0, 0, Math.PI * 2);
+        ctx.ellipse(269, 111, 12, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(210, 108, 61, 76, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hair
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        if (avatar.hairStyle === "long") {
+          ctx.moveTo(150, 122);
+          ctx.quadraticCurveTo(137, 29, 210, 32);
+          ctx.quadraticCurveTo(283, 29, 270, 122);
+          ctx.lineTo(264, 198);
+          ctx.quadraticCurveTo(247, 213, 244, 181);
+          ctx.lineTo(243, 113);
+          ctx.quadraticCurveTo(209, 137, 176, 113);
+          ctx.lineTo(176, 183);
+          ctx.quadraticCurveTo(165, 211, 154, 179);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(150, 108);
+          ctx.quadraticCurveTo(140, 32, 210, 31);
+          ctx.quadraticCurveTo(280, 32, 270, 108);
+          ctx.quadraticCurveTo(251, 81, 235, 75);
+          ctx.quadraticCurveTo(203, 108, 163, 88);
+          ctx.closePath();
+        }
+        ctx.fill();
+
+        if (avatar.hairStyle === "curly") {
+          for (const [x, y, radius] of [[158, 66, 17], [177, 43, 18], [202, 35, 18], [228, 39, 19], [250, 55, 17], [264, 78, 14]]) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (avatar.hairStyle === "bun") {
+          ctx.beginPath();
+          ctx.arc(210, 34, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Face
+        ctx.fillStyle = "#352923";
+        ctx.beginPath();
+        ctx.ellipse(188, 111, 3.2, 4.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(232, 111, 3.2, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#9b594c";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(210, 129, 10, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+
+        if (avatar.accessory === "glasses") {
+          ctx.strokeStyle = "#37443f";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(171, 99, 34, 25, 9);
+          ctx.roundRect(215, 99, 34, 25, 9);
+          ctx.moveTo(205, 109);
+          ctx.lineTo(215, 109);
+          ctx.stroke();
+        } else if (avatar.accessory === "hat") {
+          ctx.fillStyle = avatar.outfitStyle === "uniform" ? "#f0e8d6" : clothes;
+          ctx.beginPath();
+          ctx.roundRect(155, 40, 110, 30, 12);
+          ctx.ellipse(210, 66, 78, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      form.addEventListener("input", event => {
+        const field = event.target;
+        if (!field.name) return;
+        currentAvatar()[field.name] = field.type === "range" ? Number(field.value) : field.value;
+        updateColorOutput(field);
+        updateRangeOutput(field);
+        document.querySelector("#preview-role").textContent = activeRole === "player" ? "PLAYER AVATAR" : "CUSTOMER AVATAR";
+        document.querySelector("#preview-name").textContent = currentAvatar().name || (activeRole === "player" ? "スタッフ" : "お客さん");
+        canvas.setAttribute("aria-label", `${document.querySelector("#preview-name").textContent}のアバタープレビュー`);
+        drawAvatar(currentAvatar());
+        persist();
+      });
+
+      form.addEventListener("change", event => {
+        if (event.target.name) {
+          currentAvatar()[event.target.name] = event.target.type === "range"
+            ? Number(event.target.value)
+            : event.target.value;
+          updateRangeOutput(event.target);
+          drawAvatar(currentAvatar());
+          persist();
+        }
+      });
+
+      document.querySelectorAll("[data-role]").forEach(button => {
+        button.addEventListener("click", () => {
+          activeRole = button.dataset.role;
+          updateForm();
+        });
+      });
+
+      document.querySelectorAll("[data-preset]").forEach(button => {
+        button.addEventListener("click", () => {
+          Object.assign(currentAvatar(), presets[button.dataset.preset]);
+          updateForm();
+          persist();
+        });
+      });
+
+      document.querySelector("#reset-button").addEventListener("click", () => {
+        avatars[activeRole] = { ...defaults[activeRole] };
+        updateForm();
+        persist();
+      });
+
+      document.querySelector("#export-button").addEventListener("click", () => {
+        const file = new Blob([`${JSON.stringify(avatars, null, 2)}\n`], { type: "application/json" });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "kaede-dining-avatars.json";
+        link.click();
+        URL.revokeObjectURL(url);
+        status.textContent = "アバター設定を書き出しました";
+      });
+
+      updateForm();
+    })();
+  </script>
+  <script src="./avatar-editor-3d.js"></script>
+</body>
+</html>
