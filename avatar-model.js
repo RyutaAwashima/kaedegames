@@ -155,7 +155,7 @@
     return canvas;
   }
 
-  function buildPoseParts(avatar, stride, pose) {
+  function buildPoseParts(avatar, stride, pose, action = "idle", actionProgress = 0) {
     const result = [];
     const add = (mesh, position, scale, hex, rotation = [0, 0, 0]) => {
       result.push({ mesh, position, scale, color: color(hex), rotation });
@@ -176,42 +176,50 @@
     };
     const addJoint = (position, radius, hex) => add("sphere", position, [radius, radius, radius], hex);
 
-    const hipsY = pose === "sitting" ? 0.91 : 0.98;
-    const bodyBob = Math.abs(stride) * 0.018;
+    const impatiencePhase = action === "impatient" ? actionProgress * Math.PI * 4 : 0;
+    const agitation = Math.sin(impatiencePhase);
+    const torsoSway = action === "impatient" ? agitation * 0.12 : 0;
+    const restlessBob = action === "impatient" ? Math.abs(agitation) * 0.075 : 0;
+    const hipsY = (pose === "sitting" ? 0.91 : 0.98) + restlessBob * 0.35;
+    const bodyBob = Math.abs(stride) * 0.045 + restlessBob;
     const shoulderY = hipsY + 0.62 + bodyBob;
     const neckY = shoulderY + 0.16;
     const headCenterY = neckY + 0.31;
     const headScale = avatar.headScale || 1;
     const pelvisScaleY = pose === "sitting" ? 0.17 : 0.15;
 
-    add("cube", [0, hipsY, 0], [0.30, pelvisScaleY, 0.15], avatar.bottomColor);
-    add("sphere", [0, hipsY + 0.22 + bodyBob * 0.4, 0], [0.26, 0.20, 0.14], avatar.outfitColor);
-    add("sphere", [0, hipsY + 0.47 + bodyBob, 0], [0.32, 0.245, 0.16], avatar.outfitColor);
-    add("sphere", [0, shoulderY - 0.015, 0], [0.36, 0.085, 0.15], avatar.outfitColor);
+    add("cube", [torsoSway * 0.3, hipsY, 0], [0.30, pelvisScaleY, 0.15], avatar.bottomColor);
+    add("sphere", [torsoSway * 0.7, hipsY + 0.22 + bodyBob * 0.4, 0], [0.26, 0.20, 0.14], avatar.outfitColor);
+    add("sphere", [torsoSway, hipsY + 0.47 + bodyBob, 0], [0.32, 0.245, 0.16], avatar.outfitColor);
+    add("sphere", [torsoSway, shoulderY - 0.015, 0], [0.36, 0.085, 0.15], avatar.outfitColor);
 
     if (avatar.outfitStyle === "uniform") {
-      add("cube", [0, hipsY + 0.25 + bodyBob * 0.4, 0.147], [0.14, 0.12, 0.018], "#f4ead1");
-      add("cube", [0, hipsY + 0.47 + bodyBob, 0.162], [0.095, 0.11, 0.018], "#f4ead1");
-      add("cube", [0, hipsY + 0.35 + bodyBob * 0.7, 0.17], [0.012, 0.19, 0.01], avatar.outfitColor);
+      add("cube", [torsoSway * 0.7, hipsY + 0.25 + bodyBob * 0.4, 0.147], [0.14, 0.12, 0.018], "#f4ead1");
+      add("cube", [torsoSway, hipsY + 0.47 + bodyBob, 0.162], [0.095, 0.11, 0.018], "#f4ead1");
+      add("cube", [torsoSway, hipsY + 0.35 + bodyBob * 0.7, 0.17], [0.012, 0.19, 0.01], avatar.outfitColor);
     } else if (avatar.outfitStyle === "formal") {
-      add("cube", [0, hipsY + 0.40 + bodyBob * 0.8, 0.169], [0.105, 0.20, 0.018], "#f1e9d8");
-      add("cube", [0, hipsY + 0.35 + bodyBob * 0.7, 0.19], [0.04, 0.10, 0.012], "#9c5145");
+      add("cube", [torsoSway, hipsY + 0.40 + bodyBob * 0.8, 0.169], [0.105, 0.20, 0.018], "#f1e9d8");
+      add("cube", [torsoSway, hipsY + 0.35 + bodyBob * 0.7, 0.19], [0.04, 0.10, 0.012], "#9c5145");
     }
 
     for (const side of [-1, 1]) {
-      const hip = [side * 0.17, hipsY - 0.06, 0];
+      const kick = action === "impatient"
+        ? Math.sin(impatiencePhase * 1.5 + (side === 1 ? Math.PI : 0))
+        : 0;
+      const hip = [torsoSway * 0.3 + side * 0.17, hipsY - 0.06, 0];
       let knee;
       let ankle;
       let foot;
       if (pose === "sitting") {
-        knee = [side * 0.19, hipsY - 0.19, 0.39];
-        ankle = [side * 0.19, 0.23, 0.39];
-        foot = [side * 0.19, 0.105, 0.52];
+        knee = [torsoSway * 0.3 + side * 0.19, hipsY - 0.19 + Math.max(0, kick) * 0.10, 0.39 + kick * 0.18];
+        ankle = [torsoSway * 0.3 + side * 0.19, 0.23 + Math.max(0, kick) * 0.08, 0.39 - kick * 0.14];
+        foot = [torsoSway * 0.3 + side * 0.19, 0.105 + Math.max(0, kick) * 0.12, 0.52 + kick * 0.18];
       } else {
-        const gait = stride * 0.16 * side;
-        knee = [side * 0.19, 0.55, gait];
-        ankle = [side * 0.19, 0.16, -gait * 0.45];
-        foot = [side * 0.19, 0.09, 0.10 - gait * 0.45];
+        const gait = stride * 0.30 * side;
+        const ankleZ = gait - Math.max(0, -gait) * 0.45;
+        knee = [torsoSway * 0.3 + side * 0.19, 0.55, gait];
+        ankle = [torsoSway * 0.3 + side * 0.19, 0.16, ankleZ];
+        foot = [torsoSway * 0.3 + side * 0.19, 0.09, ankleZ + 0.10];
       }
 
       addSegment(hip, knee, 0.15, 0.16, avatar.bottomColor, "cube");
@@ -221,17 +229,59 @@
       add("sphere", foot, [0.135, 0.075, 0.17], "#28363a");
       add("sphere", [foot[0], foot[1] - 0.05, foot[2] + 0.01], [0.105, 0.018, 0.13], "#ece9d8");
 
-      const shoulder = [side * 0.30, shoulderY - 0.035, 0];
-      const armSwing = -stride * 0.13 * side;
-      const elbow = pose === "sitting"
-        ? [side * 0.36, shoulderY - 0.32, 0.08]
-        : [side * 0.36, shoulderY - 0.31, 0.025 + armSwing];
-      const wrist = pose === "sitting"
-        ? [side * 0.24, hipsY - 0.015, 0.29]
-        : [side * 0.35, shoulderY - 0.57, 0.055 + armSwing * 0.8];
-      const hand = pose === "sitting"
-        ? [side * 0.19, hipsY - 0.06, 0.37]
-        : [side * 0.35, shoulderY - 0.66, 0.075 + armSwing * 0.65];
+      const shoulder = [torsoSway + side * 0.30, shoulderY - 0.035, 0];
+      const armSwing = -stride * 0.26 * side;
+      let elbow = pose === "sitting"
+        ? [torsoSway + side * 0.36, shoulderY - 0.32, 0.08]
+        : [torsoSway + side * 0.36, shoulderY - 0.31, 0.025 + armSwing];
+      const upperArmVector = elbow.map((value, axis) => value - shoulder[axis]);
+      const followUpperArm = length => elbow.map(
+        (value, axis) => value + upperArmVector[axis] * length,
+      );
+      let wrist = pose === "sitting"
+        ? [torsoSway + side * 0.24, hipsY - 0.015, 0.29]
+        : followUpperArm(0.84);
+      let hand = pose === "sitting"
+        ? [torsoSway + side * 0.19, hipsY - 0.06, 0.37]
+        : followUpperArm(1.12);
+      const pulse = (Math.sin(actionProgress * Math.PI * 2 - Math.PI / 2) + 1) / 2;
+      if (action === "call" && side === 1) {
+        const wave = Math.sin(actionProgress * Math.PI * 4) * 0.075;
+        elbow = [side * 0.36, shoulderY - 0.12, 0.12];
+        wrist = [side * 0.43, shoulderY + 0.18, 0.16 + wave];
+        hand = [side * 0.44, shoulderY + 0.31, 0.19 + wave];
+      } else if (action === "listen") {
+        elbow = [side * 0.34, shoulderY - 0.27, 0.13];
+        wrist = [side * 0.17, hipsY + 0.25 + pulse * 0.08, 0.34];
+        hand = [side * 0.13, hipsY + 0.23 + pulse * 0.08, 0.44];
+      } else if (action === "carry") {
+        elbow = [side * 0.35, shoulderY - 0.25, 0.20];
+        wrist = [side * 0.20, hipsY + 0.28, 0.36 + Math.abs(stride) * 0.09];
+        hand = [side * 0.16, hipsY + 0.31, 0.44 + Math.abs(stride) * 0.09];
+      } else if (action === "serve") {
+        const reach = 0.5 - 0.5 * Math.cos(actionProgress * Math.PI * 2);
+        elbow = [side * 0.35, shoulderY - 0.28, 0.16 + reach * 0.08];
+        wrist = [side * 0.20, hipsY + 0.18 - reach * 0.24, 0.32 + reach * 0.28];
+        hand = [side * 0.16, hipsY + 0.16 - reach * 0.24, 0.40 + reach * 0.30];
+      } else if (action === "eat" && side === 1) {
+        elbow = [side * 0.34, shoulderY - 0.30, 0.16];
+        wrist = [side * 0.22, hipsY + 0.03 + pulse * 0.72, 0.31 + pulse * 0.08];
+        hand = [side * 0.19, hipsY - 0.01 + pulse * 0.84, 0.37 + pulse * 0.10];
+      } else if (action === "bill" && side === 1) {
+        elbow = [side * 0.35, shoulderY - 0.27, 0.18];
+        wrist = [side * 0.20, hipsY + 0.28, 0.32 + pulse * 0.22];
+        hand = [side * 0.16, hipsY + 0.26, 0.40 + pulse * 0.25];
+      } else if (action === "clean") {
+        elbow = [side * 0.34, shoulderY - 0.32, 0.20];
+        wrist = [side * 0.21, hipsY - 0.10, 0.42];
+        hand = [side * 0.17, hipsY - 0.14, 0.52];
+      } else if (action === "impatient") {
+        const raise = (Math.sin(impatiencePhase * 1.5 + (side === 1 ? 0 : Math.PI)) + 1) / 2;
+        const gesture = Math.sin(impatiencePhase * 3 + side * 0.8);
+        elbow = [torsoSway + side * 0.39, shoulderY - 0.16 + raise * 0.10, 0.14];
+        wrist = [torsoSway + side * 0.43, shoulderY - 0.02 + raise * 0.42, 0.20 + gesture * 0.06];
+        hand = [torsoSway + side * 0.45, shoulderY + 0.08 + raise * 0.48, 0.25 + gesture * 0.08];
+      }
       addJoint(shoulder, 0.075, avatar.outfitColor);
       addSegment(shoulder, elbow, 0.075, 0.08, avatar.outfitColor, "cube");
       addJoint(elbow, 0.065, avatar.skinTone);
@@ -240,51 +290,59 @@
       add("sphere", hand, [0.065, 0.075, 0.07], avatar.skinTone);
     }
 
-    add("cylinder", [0, neckY, 0], [0.085, 0.11, 0.085], avatar.skinTone);
-    add("sphere", [0, headCenterY, 0], [0.32 * headScale, 0.27 * headScale, 0.245 * headScale], avatar.skinTone);
-    add("sphere", [-0.315 * headScale, headCenterY - 0.005 * headScale, 0], [0.06 * headScale, 0.08 * headScale, 0.065 * headScale], avatar.skinTone);
-    add("sphere", [0.315 * headScale, headCenterY - 0.005 * headScale, 0], [0.06 * headScale, 0.08 * headScale, 0.065 * headScale], avatar.skinTone);
+    const headX = torsoSway * 1.25;
+    add("cylinder", [torsoSway, neckY, 0], [0.085, 0.11, 0.085], avatar.skinTone);
+    add("sphere", [headX, headCenterY, 0], [0.32 * headScale, 0.27 * headScale, 0.245 * headScale], avatar.skinTone);
+    add("sphere", [headX - 0.315 * headScale, headCenterY - 0.005 * headScale, 0], [0.06 * headScale, 0.08 * headScale, 0.065 * headScale], avatar.skinTone);
+    add("sphere", [headX + 0.315 * headScale, headCenterY - 0.005 * headScale, 0], [0.06 * headScale, 0.08 * headScale, 0.065 * headScale], avatar.skinTone);
     result.push({
       mesh: "face",
-      position: [0, headCenterY, 0],
+      position: [headX, headCenterY, 0],
       scale: [headScale, headScale, headScale],
       color: [1, 1, 1],
     });
 
-    add("sphere", [0, headCenterY + 0.17 * headScale, 0], [0.33 * headScale, 0.13 * headScale, 0.26 * headScale], avatar.hairColor);
-    add("cube", [0, headCenterY + 0.09 * headScale, 0.19 * headScale], [0.24 * headScale, 0.075 * headScale, 0.07 * headScale], avatar.hairColor);
+    add("sphere", [headX, headCenterY + 0.17 * headScale, 0], [0.33 * headScale, 0.13 * headScale, 0.26 * headScale], avatar.hairColor);
+    add("cube", [headX, headCenterY + 0.09 * headScale, 0.19 * headScale], [0.24 * headScale, 0.075 * headScale, 0.07 * headScale], avatar.hairColor);
     if (avatar.hairStyle === "long") {
-      add("cube", [-0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
-      add("cube", [0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
+      add("cube", [headX - 0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
+      add("cube", [headX + 0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
     } else if (avatar.hairStyle === "curly") {
       for (const [x, y, z] of [[-0.27, 0.07, 0.02], [-0.14, 0.18, 0], [0, 0.20, 0], [0.14, 0.18, 0], [0.27, 0.07, 0.02]]) {
-        const position = [x, headCenterY + y, z];
+        const position = [headX + x, headCenterY + y, z];
         add("sphere", position, [0.10, 0.08, 0.09], avatar.hairColor);
       }
     } else if (avatar.hairStyle === "bun") {
-      add("sphere", [0, headCenterY + 0.29, -0.035], [0.12, 0.12, 0.12], avatar.hairColor);
+      add("sphere", [headX, headCenterY + 0.29, -0.035], [0.12, 0.12, 0.12], avatar.hairColor);
     }
 
     if (avatar.accessory === "glasses") {
-      add("cube", [-0.125, headCenterY + 0.01, 0.25], [0.078, 0.042, 0.012], "#263c39");
-      add("cube", [0.125, headCenterY + 0.01, 0.25], [0.078, 0.042, 0.012], "#263c39");
-      add("cube", [0, headCenterY + 0.015, 0.26], [0.035, 0.01, 0.01], "#263c39");
+      add("cube", [headX - 0.125, headCenterY + 0.01, 0.25], [0.078, 0.042, 0.012], "#263c39");
+      add("cube", [headX + 0.125, headCenterY + 0.01, 0.25], [0.078, 0.042, 0.012], "#263c39");
+      add("cube", [headX, headCenterY + 0.015, 0.26], [0.035, 0.01, 0.01], "#263c39");
     } else if (avatar.accessory === "hat") {
       const hatColor = avatar.outfitStyle === "uniform" ? "#f4ead1" : avatar.outfitColor;
-      add("cube", [0, headCenterY + 0.29, 0], [0.32, 0.04, 0.27], hatColor);
-      add("sphere", [0, headCenterY + 0.35, 0], [0.23, 0.08, 0.19], hatColor);
+      add("cube", [headX, headCenterY + 0.29, 0], [0.32, 0.04, 0.27], hatColor);
+      add("sphere", [headX, headCenterY + 0.35, 0], [0.23, 0.08, 0.19], hatColor);
     }
 
     return result;
   }
 
-  function parts(avatar, stride = 0, pose = avatar.pose || "standing", sitProgress = pose === "sitting" ? 1 : 0) {
+  function parts(
+    avatar,
+    stride = 0,
+    pose = avatar.pose || "standing",
+    sitProgress = pose === "sitting" ? 1 : 0,
+    action = "idle",
+    actionProgress = 0,
+  ) {
     const progress = Math.max(0, Math.min(1, sitProgress));
-    if (progress === 0) return buildPoseParts(avatar, stride, "standing");
-    if (progress === 1) return buildPoseParts(avatar, 0, "sitting");
+    if (progress === 0) return buildPoseParts(avatar, stride, "standing", action, actionProgress);
+    if (progress === 1) return buildPoseParts(avatar, 0, "sitting", action, actionProgress);
 
-    const standing = buildPoseParts(avatar, stride, "standing");
-    const sitting = buildPoseParts(avatar, 0, "sitting");
+    const standing = buildPoseParts(avatar, stride, "standing", action, actionProgress);
+    const sitting = buildPoseParts(avatar, 0, "sitting", action, actionProgress);
     return standing.map((part, index) => {
       const seatedPart = sitting[index];
       const blend = (from, to) => from.map((value, axis) => value + (to[axis] - value) * progress);

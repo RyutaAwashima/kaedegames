@@ -400,7 +400,21 @@
     return window.KaedeAvatarModel.normalize({ [role]: avatar })[role];
   }
 
-  let sittingProgress = readAvatar().pose === "sitting" ? 1 : 0;
+  const animation = window.KaedeAvatarAnimation.createController(readAvatar().pose);
+  const clipSelector = document.querySelector("#animation-clip");
+  const animationStatus = document.querySelector("#animation-status");
+  for (const clip of window.KaedeAvatarAnimation.options) {
+    const option = document.createElement("option");
+    option.value = clip.id;
+    option.textContent = clip.label;
+    clipSelector.append(option);
+  }
+  document.querySelector("#play-animation").addEventListener("click", () => {
+    if (!animation.play(clipSelector.value)) {
+      throw new Error(`Unknown avatar animation clip: ${clipSelector.value}`);
+    }
+  });
+  document.querySelector("#stop-animation").addEventListener("click", () => animation.stop());
   let previousFrame = 0;
 
   function render(timestamp) {
@@ -422,17 +436,25 @@
     draw(meshes.cube, modelMatrix([0, -0.035, 0], [1.5, 0.035, 1.5]), [0.20, 0.31, 0.29]);
     draw(meshes.sphere, modelMatrix([0, 0.04, 0], [0.72, 0.06, 0.72]), [0.78, 0.71, 0.55]);
     const avatar = readAvatar();
-    const targetProgress = avatar.pose === "sitting" ? 1 : 0;
-    const transitionStep = deltaTime / 0.7;
-    sittingProgress += Math.max(-transitionStep, Math.min(transitionStep, targetProgress - sittingProgress));
-    const easedProgress = sittingProgress * sittingProgress * (3 - 2 * sittingProgress);
+    const pose = animation.update(deltaTime, { pose: avatar.pose });
+    const statusText = pose.playing
+      ? `再生中: ${pose.label}`
+      : pose.completed ? "接客一連のサンプルが完了しました" : "停止中";
+    if (animationStatus.textContent !== statusText) animationStatus.textContent = statusText;
     const role = document.querySelector('[data-role][aria-pressed="true"]')?.dataset.role;
     if (role === "customer") {
       for (const part of window.KaedeAvatarModel.chairParts()) {
         draw(meshes[part.mesh], modelMatrix(part.position, part.scale), part.color);
       }
     }
-    for (const part of window.KaedeAvatarModel.parts(avatar, 0, avatar.pose, easedProgress)) {
+    for (const part of window.KaedeAvatarModel.parts(
+      avatar,
+      pose.stride,
+      avatar.pose,
+      pose.sitProgress,
+      pose.action,
+      pose.actionProgress,
+    )) {
       if (part.mesh === "face") {
         drawFace(part, avatar);
       } else {
