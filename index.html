@@ -744,6 +744,111 @@
       let faceTexture;
       let faceTextureKey = "";
 
+      function createMenuPanel() {
+        const vertices = [];
+        const vertex = (x, y, u, v) => [x, y, 0, 0, 0, 1, u, v];
+        const triangle = (a, b, c) => vertices.push(...a, ...b, ...c);
+        const bottomLeft = vertex(-1, -1, 0, 0);
+        const bottomRight = vertex(1, -1, 1, 0);
+        const topRight = vertex(1, 1, 1, 1);
+        const topLeft = vertex(-1, 1, 0, 1);
+        triangle(bottomLeft, bottomRight, topRight);
+        triangle(bottomLeft, topRight, topLeft);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
+        return { buffer, count: vertices.length / 8 };
+      }
+
+      function createMenuTexture() {
+        const menuCanvas = document.createElement("canvas");
+        menuCanvas.width = 512;
+        menuCanvas.height = 768;
+        const context = menuCanvas.getContext("2d");
+        if (!context) throw new Error("Could not create the restaurant menu canvas.");
+        context.fillStyle = "#f4eddd";
+        context.fillRect(0, 0, menuCanvas.width, menuCanvas.height);
+        context.strokeStyle = "#294740";
+        context.lineWidth = 12;
+        context.strokeRect(16, 16, 480, 736);
+        context.textAlign = "center";
+        context.fillStyle = "#294740";
+        context.font = "bold 28px Inter, 'Noto Sans JP', sans-serif";
+        context.fillText("KAEDE DINING", 256, 72);
+        context.font = "bold 48px 'Noto Sans JP', sans-serif";
+        context.fillText("洋食 MENU", 256, 137);
+        context.strokeStyle = "#bd8b4e";
+        context.lineWidth = 4;
+        context.beginPath();
+        context.moveTo(55, 166);
+        context.lineTo(457, 166);
+        context.stroke();
+
+        const dishes = [
+          ["オムライス", "¥1,180"],
+          ["ハンバーグ", "¥1,380"],
+          ["ビーフカレー", "¥1,080"],
+          ["ナポリタン", "¥1,080"],
+          ["エビフライ", "¥1,480"],
+        ];
+        context.textAlign = "left";
+        context.fillStyle = "#9a6337";
+        context.font = "bold 23px Inter, sans-serif";
+        context.fillText("MAIN DISH", 58, 210);
+        dishes.forEach(([name, price], index) => {
+          const y = 260 + index * 64;
+          context.fillStyle = "#263b35";
+          context.font = "bold 28px 'Noto Sans JP', sans-serif";
+          context.fillText(name, 58, y);
+          context.textAlign = "right";
+          context.font = "24px Inter, sans-serif";
+          context.fillText(price, 454, y);
+          context.textAlign = "left";
+          if (index < dishes.length - 1) {
+            context.strokeStyle = "#c9beaa";
+            context.lineWidth = 1;
+            context.beginPath();
+            context.moveTo(58, y + 22);
+            context.lineTo(454, y + 22);
+            context.stroke();
+          }
+        });
+        context.strokeStyle = "#bd8b4e";
+        context.lineWidth = 3;
+        context.beginPath();
+        context.moveTo(58, 596);
+        context.lineTo(454, 596);
+        context.stroke();
+        context.fillStyle = "#9a6337";
+        context.font = "bold 23px Inter, sans-serif";
+        context.fillText("DESSERT & DRINK", 58, 630);
+        context.fillStyle = "#263b35";
+        context.font = "bold 26px 'Noto Sans JP', sans-serif";
+        context.fillText("自家製プリン", 58, 676);
+        context.textAlign = "right";
+        context.font = "24px Inter, sans-serif";
+        context.fillText("¥580", 454, 676);
+        context.textAlign = "left";
+        context.font = "bold 26px 'Noto Sans JP', sans-serif";
+        context.fillText("コーヒー", 58, 718);
+        context.textAlign = "right";
+        context.font = "24px Inter, sans-serif";
+        context.fillText("¥450", 454, 718);
+
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, menuCanvas);
+        return texture;
+      }
+
+      const menuPanel = createMenuPanel();
+      const menuTexture = createMenuTexture();
+
       function identity() {
         return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
       }
@@ -866,6 +971,23 @@
         gl.uniformMatrix4fv(uniforms.model, false, model);
         gl.uniform3fv(uniforms.color, color);
         gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      }
+
+      function drawTextured(mesh, model, texture) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+        gl.enableVertexAttribArray(attributes.position);
+        gl.enableVertexAttribArray(attributes.normal);
+        gl.enableVertexAttribArray(attributes.uv);
+        gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 32, 0);
+        gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 32, 12);
+        gl.vertexAttribPointer(attributes.uv, 2, gl.FLOAT, false, 32, 24);
+        gl.uniformMatrix4fv(uniforms.model, false, model);
+        gl.uniform1i(uniforms.useTexture, 1);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.uniform1i(uniforms.texture, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+        gl.uniform1i(uniforms.useTexture, 0);
       }
 
       function drawFace(part, avatar, model) {
@@ -1604,8 +1726,8 @@
           {
             type: "register",
             object: gameData.register,
-            minimum: [gameData.register.x - 0.8, 0.65, gameData.register.z - 0.55],
-            maximum: [gameData.register.x + 0.8, 1.55, gameData.register.z + 0.55],
+            minimum: [gameData.register.x - 0.8, 0, gameData.register.z - 0.55],
+            maximum: [gameData.register.x + 0.8, 1.5, gameData.register.z + 0.55],
           },
         ];
         const activeTarget = targets
@@ -1699,6 +1821,8 @@
           }
         }
 
+        drawTextured(menuPanel, modelMatrix([2.25, 4.4, -12.68], [1.35, 1.8, 1]), menuTexture);
+
         box(0, 0.08, 12.78, 2.05, 0.08, 0.1, brass);
         box(-1.55, 1.08, 12.76, 0.07, 1.05, 0.1, trim);
         box(1.55, 1.08, 12.76, 0.07, 1.05, 0.1, trim);
@@ -1716,11 +1840,11 @@
         modelHighlight = false;
 
         modelHighlight = isHovered("register", gameData.register);
-        box(5, 0.9, -9.35, 1.18, 0.9, 0.48, [0.25, 0.31, 0.29]);
-        box(5, 1.82, -9.35, 1.32, 0.12, 0.58, [0.71, 0.48, 0.22]);
-        box(5, 1.98, -9.35, 0.72, 0.36, 0.22, trim);
-        box(5, 2.02, -9.22, 0.52, 0.24, 0.025, [0.28, 0.57, 0.60]);
-        box(5.72, 1.82, -9.35, 0.1, 0.16, 0.1, [0.18, 0.20, 0.19]);
+        box(5, 0.52, -9.35, 1.18, 0.52, 0.48, [0.25, 0.31, 0.29]);
+        box(5, 1.12, -9.35, 1.32, 0.08, 0.58, [0.71, 0.48, 0.22]);
+        box(5, 1.28, -9.35, 0.72, 0.2, 0.22, trim);
+        box(5, 1.31, -9.22, 0.52, 0.13, 0.025, [0.28, 0.57, 0.60]);
+        box(5.72, 1.12, -9.35, 0.1, 0.12, 0.1, [0.18, 0.20, 0.19]);
         modelHighlight = false;
 
         for (const table of gameData.tables) {
