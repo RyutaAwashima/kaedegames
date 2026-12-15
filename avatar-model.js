@@ -91,6 +91,53 @@
     return [(value >> 16 & 255) / 255, (value >> 8 & 255) / 255, (value & 255) / 255];
   }
 
+  function longHairMesh() {
+    const vertices = [];
+    const columns = 32;
+    const capRows = 10;
+    const skirtRows = 6;
+    const point = (column, row) => {
+      const angle = 2 * Math.PI * column / columns;
+      const side = (1 - Math.cos(angle)) / 2;
+      const fade = Math.max(0, Math.min(1, (side - 0.12) / 0.22));
+      const coverage = fade * fade * (3 - 2 * fade);
+      const edge = 1.35 + 0.25 * coverage;
+      const phi = edge * Math.min(row / capRows, 1);
+      const length = Math.max(0, (row - capRows) / skirtRows);
+      const taper = 1 - 0.12 * length * coverage;
+      return [
+        0.34 * Math.sin(phi) * Math.sin(angle) * taper,
+        0.29 * Math.cos(phi) - 0.52 * length * coverage,
+        0.265 * Math.sin(phi) * Math.cos(angle) * taper,
+      ];
+    };
+    const triangle = (a, b, c) => {
+      const u = b.map((value, i) => value - a[i]);
+      const v = c.map((value, i) => value - a[i]);
+      const normal = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+      ];
+      const length = Math.hypot(...normal);
+      if (length < 1e-10) return;
+      for (const vertex of [a, b, c]) {
+        vertices.push(...vertex, ...normal.map(value => value / length));
+      }
+    };
+    for (let row = 0; row < capRows + skirtRows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const a = point(column, row);
+        const b = point(column, row + 1);
+        const c = point(column + 1, row + 1);
+        const d = point(column + 1, row);
+        triangle(a, b, c);
+        triangle(a, c, d);
+      }
+    }
+    return vertices;
+  }
+
   function faceTexture(avatar) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -304,12 +351,13 @@
       color: [1, 1, 1],
     });
 
-    add("sphere", [headX, headCenterY + 0.17 * headScale, 0], [0.33 * headScale, 0.13 * headScale, 0.26 * headScale], avatar.hairColor);
-    add("cube", [headX, headCenterY + 0.09 * headScale, 0.19 * headScale], [0.24 * headScale, 0.075 * headScale, 0.07 * headScale], avatar.hairColor);
     if (avatar.hairStyle === "long") {
-      add("cube", [headX - 0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
-      add("cube", [headX + 0.29, headCenterY - 0.22, 0], [0.07, 0.27, 0.20], avatar.hairColor);
-    } else if (avatar.hairStyle === "curly") {
+      add("hair-long", [headX, headCenterY, 0], [headScale, headScale, headScale], avatar.hairColor);
+    } else {
+      add("sphere", [headX, headCenterY + 0.17 * headScale, 0], [0.33 * headScale, 0.13 * headScale, 0.26 * headScale], avatar.hairColor);
+      add("cube", [headX, headCenterY + 0.09 * headScale, 0.19 * headScale], [0.24 * headScale, 0.075 * headScale, 0.07 * headScale], avatar.hairColor);
+    }
+    if (avatar.hairStyle === "curly") {
       for (const [x, y, z] of [[-0.27, 0.07, 0.02], [-0.14, 0.18, 0], [0, 0.20, 0], [0.14, 0.18, 0], [0.27, 0.07, 0.02]]) {
         const position = [headX + x, headCenterY + y, z];
         add("sphere", position, [0.10, 0.08, 0.09], avatar.hairColor);
@@ -384,5 +432,5 @@
     ];
   }
 
-  window.KaedeAvatarModel = { defaults, presets, normalize, color, faceTexture, parts, chairParts };
+  window.KaedeAvatarModel = { defaults, presets, normalize, color, faceTexture, longHairMesh, parts, chairParts };
 })();

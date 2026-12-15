@@ -702,6 +702,7 @@
       const cube = createCube();
       const sphere = createSphere(16, 10);
       const cylinder = createCylinder(20);
+      const longHair = createMesh(window.KaedeAvatarModel.longHairMesh());
       const ground = createPlane(200);
       const grid = createGrid();
 
@@ -966,6 +967,7 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
         gl.enableVertexAttribArray(attributes.position);
         gl.enableVertexAttribArray(attributes.normal);
+        gl.disableVertexAttribArray(attributes.uv);
         gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 24, 0);
         gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 24, 12);
         gl.uniform1i(uniforms.useTexture, 0);
@@ -2408,6 +2410,7 @@
         drawCustomers(deltaTime);
 
         if (!firstPerson) {
+<<<<<<< HEAD
           drawAvatar(playerAvatar, playerFrame, [player.x, 0, player.z], player.yaw, "standing");
           const carryPosition = [
             player.x + Math.sin(player.yaw) * 0.42,
@@ -2419,6 +2422,44 @@
             drawFoodModel(carriedOrder.dishId, carryPosition, 0.6);
           } else if (gameData.carriedDirtyTableId) {
             drawPlateModel(carryPosition, 0.6);
+=======
+          const stride = inputLength > 0 ? Math.sin(animationTime) : 0;
+          const base = translation(player.x, 0, player.z);
+          const facing = multiply(base, rotationY(player.yaw));
+          const part = (mesh, position, scale, color, rotation = [0, 0, 0]) => {
+            const transform = multiply(
+              multiply(
+                multiply(
+                  multiply(
+                    multiply(facing, translation(position[0], position[1], position[2])),
+                    rotationZ(rotation[2]),
+                  ),
+                  rotationX(rotation[0]),
+                ),
+                rotationY(rotation[1]),
+              ),
+              scaling(scale[0], scale[1], scale[2]),
+            );
+            draw(mesh, transform, color);
+          };
+          for (const avatarPart of window.KaedeAvatarModel.parts(playerAvatar, stride, "standing")) {
+            if (avatarPart.mesh === "face") {
+              const transform = multiply(
+                multiply(facing, translation(...avatarPart.position)),
+                scaling(...avatarPart.scale),
+              );
+              drawFace(avatarPart, playerAvatar, transform);
+            } else {
+              part(
+                avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder
+                  : avatarPart.mesh === "hair-long" ? longHair : sphere,
+                avatarPart.position,
+                avatarPart.scale,
+                avatarPart.color,
+                avatarPart.rotation,
+              );
+            }
+>>>>>>> 10de8fc76c6c6230eaff2a67ac5a6901cf49e212
           }
         }
 
