@@ -514,6 +514,7 @@
   <div id="error" role="alert">このブラウザーではWebGLを利用できません。<br>WebGLに対応したブラウザーで開いてください。</div>
 
   <script src="./avatar-model.js"></script>
+  <script src="./avatar-animation.js"></script>
   <script>
     (() => {
       const canvas = document.querySelector("#game");
@@ -741,8 +742,16 @@
       }
 
       const faceMesh = createFacePatch();
-      let faceTexture;
-      let faceTextureKey = "";
+      const faceTextures = new Map();
+      const menuItems = [
+        { id: "omurice", name: "オムライス", price: 1180, category: "main" },
+        { id: "hamburg", name: "ハンバーグ", price: 1380, category: "main" },
+        { id: "curry", name: "ビーフカレー", price: 1080, category: "main" },
+        { id: "napolitan", name: "ナポリタン", price: 1080, category: "main" },
+        { id: "fried-shrimp", name: "エビフライ", price: 1480, category: "main" },
+        { id: "pudding", name: "自家製プリン", price: 580, category: "extra" },
+        { id: "coffee", name: "コーヒー", price: 450, category: "extra" },
+      ];
 
       function createMenuPanel() {
         const vertices = [];
@@ -784,25 +793,19 @@
         context.lineTo(457, 166);
         context.stroke();
 
-        const dishes = [
-          ["オムライス", "¥1,180"],
-          ["ハンバーグ", "¥1,380"],
-          ["ビーフカレー", "¥1,080"],
-          ["ナポリタン", "¥1,080"],
-          ["エビフライ", "¥1,480"],
-        ];
+        const dishes = menuItems.filter(item => item.category === "main");
         context.textAlign = "left";
         context.fillStyle = "#9a6337";
         context.font = "bold 23px Inter, sans-serif";
         context.fillText("MAIN DISH", 58, 210);
-        dishes.forEach(([name, price], index) => {
+        dishes.forEach((item, index) => {
           const y = 260 + index * 64;
           context.fillStyle = "#263b35";
           context.font = "bold 28px 'Noto Sans JP', sans-serif";
-          context.fillText(name, 58, y);
+          context.fillText(item.name, 58, y);
           context.textAlign = "right";
           context.font = "24px Inter, sans-serif";
-          context.fillText(price, 454, y);
+          context.fillText(`¥${item.price.toLocaleString("ja-JP")}`, 454, y);
           context.textAlign = "left";
           if (index < dishes.length - 1) {
             context.strokeStyle = "#c9beaa";
@@ -822,18 +825,16 @@
         context.fillStyle = "#9a6337";
         context.font = "bold 23px Inter, sans-serif";
         context.fillText("DESSERT & DRINK", 58, 630);
-        context.fillStyle = "#263b35";
-        context.font = "bold 26px 'Noto Sans JP', sans-serif";
-        context.fillText("自家製プリン", 58, 676);
-        context.textAlign = "right";
-        context.font = "24px Inter, sans-serif";
-        context.fillText("¥580", 454, 676);
-        context.textAlign = "left";
-        context.font = "bold 26px 'Noto Sans JP', sans-serif";
-        context.fillText("コーヒー", 58, 718);
-        context.textAlign = "right";
-        context.font = "24px Inter, sans-serif";
-        context.fillText("¥450", 454, 718);
+        menuItems.filter(item => item.category === "extra").forEach((item, index) => {
+          const y = 676 + index * 42;
+          context.fillStyle = "#263b35";
+          context.textAlign = "left";
+          context.font = "bold 26px 'Noto Sans JP', sans-serif";
+          context.fillText(item.name, 58, y);
+          context.textAlign = "right";
+          context.font = "24px Inter, sans-serif";
+          context.fillText(`¥${item.price.toLocaleString("ja-JP")}`, 454, y);
+        });
 
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -995,17 +996,17 @@
           avatar.hairColor, avatar.eyeScale, avatar.eyeSpacing,
           avatar.eyeHeight, avatar.cheekAmount,
         ]);
-        if (key !== faceTextureKey) {
-          if (faceTexture) gl.deleteTexture(faceTexture);
-          faceTexture = gl.createTexture();
-          gl.bindTexture(gl.TEXTURE_2D, faceTexture);
+        let texture = faceTextures.get(key);
+        if (!texture) {
+          texture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, texture);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, window.KaedeAvatarModel.faceTexture(avatar));
-          faceTextureKey = key;
+          faceTextures.set(key, texture);
         }
 
         gl.bindBuffer(gl.ARRAY_BUFFER, faceMesh.buffer);
@@ -1019,7 +1020,7 @@
         gl.uniform3fv(uniforms.color, [1, 1, 1]);
         gl.uniform1i(uniforms.useTexture, 1);
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, faceTexture);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.uniform1i(uniforms.texture, 0);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -1030,10 +1031,13 @@
 
       const player = { x: 0, z: 0, yaw: 0 };
       let playerAvatar = window.KaedeAvatarModel.defaults.player;
+      let customerAvatar = window.KaedeAvatarModel.defaults.customer;
       try {
         const savedAvatars = localStorage.getItem("kaede-dining-avatars-v1");
         if (savedAvatars) {
-          playerAvatar = window.KaedeAvatarModel.normalize(JSON.parse(savedAvatars)).player;
+          const avatars = window.KaedeAvatarModel.normalize(JSON.parse(savedAvatars));
+          playerAvatar = avatars.player;
+          customerAvatar = avatars.customer;
         }
       } catch (error) {
         console.warn("Could not load the saved player avatar.", error);
@@ -1068,6 +1072,64 @@
         carriedDirtyTableId: null,
         seating: { customerId: null, nextArrival: 0 },
       };
+      const createMotionState = initialPose => ({
+        controller: window.KaedeAvatarAnimation.createController(initialPose),
+        clipId: null,
+      });
+      const playerMotion = createMotionState("standing");
+      const customerMotions = new Map();
+      let playerActionClip = null;
+      let playerActionUntil = 0;
+
+      function setMotionClip(motion, clipId) {
+        if (motion.clipId === clipId) return;
+        if (clipId === null) {
+          motion.controller.stop();
+        } else if (!motion.controller.play(clipId)) {
+          throw new Error(`Unknown avatar animation: ${clipId}`);
+        }
+        motion.clipId = clipId;
+      }
+
+      function customerMotionClip(state) {
+        if (["arriving", "walking", "walking_to_register", "leaving"].includes(state)) return "walk";
+        if (state === "waiting_order") return "call";
+        if (state === "eating") return "eat";
+        if (state === "waiting_payment") return "bill";
+        return null;
+      }
+
+      function customerBasePose(customer) {
+        const standingStates = ["arriving", "walking", "walking_to_register", "leaving"];
+        return customer.tableId !== null && !standingStates.includes(customer.state) ? "sitting" : "standing";
+      }
+
+      function customerYaw(customer, pose) {
+        if (customer.route.length) {
+          const next = customer.route[0];
+          const dx = next.x - customer.x;
+          const dz = next.z - customer.z;
+          if (Math.hypot(dx, dz) > 0.001) return Math.atan2(dx, dz);
+        }
+        return pose === "sitting" || customer.state === "waiting" || customer.state === "paying"
+          ? Math.PI
+          : 0;
+      }
+
+      function getCustomerMotion(customer, pose) {
+        let motion = customerMotions.get(customer.id);
+        if (!motion) {
+          motion = createMotionState(pose);
+          customerMotions.set(customer.id, motion);
+        }
+        return motion;
+      }
+
+      function playPlayerAction(clipId, duration) {
+        playerActionClip = clipId;
+        playerActionUntil = gameData.business.elapsed + duration;
+      }
+
       const staticColliders = [
         { id: "kitchen", minX: -3.62, maxX: 3.62, minZ: -11.13, maxZ: -9.37 },
         { id: "register", minX: 4.1, maxX: 5.9, minZ: -10.0, maxZ: -8.55 },
@@ -1149,7 +1211,6 @@
       let dragging = false;
       let previousPointer = [0, 0];
       let firstPerson = false;
-      let animationTime = 0;
       let previousFrame = 0;
       let entranceOpen = 0;
       let seatingNotice = "";
@@ -1367,7 +1428,10 @@
             return;
           }
           const table = gameData.tables.find(table => table.id === customer.tableId);
-          gameData.business.revenue += 1200;
+          const order = gameData.orders.find(order =>
+            order.customerId === customer.id && order.state === "served");
+          if (!order) throw new Error(`Missing served order for customer ${customer.id}.`);
+          gameData.business.revenue += order.price;
           gameData.business.completed += 1;
           customer.state = "leaving";
           customer.tableId = null;
@@ -1421,6 +1485,11 @@
           }
           target.object.plates = false;
           gameData.carriedDirtyTableId = target.object.id;
+          const servedOrder = gameData.orders.find(order =>
+            order.tableId === target.object.id && order.state === "served");
+          if (!servedOrder) throw new Error(`Missing served order for table ${target.object.id}.`);
+          servedOrder.state = "cleared";
+          playPlayerAction("clean", 1.5);
           notifySeating(`テーブル ${target.object.id} の皿を片付けました。厨房へ運んでください`);
           return;
         }
@@ -1434,18 +1503,22 @@
           customer.state = "eating";
           customer.eatingRemaining = 12;
           target.object.plates = true;
+          playPlayerAction("serve", 1.4);
           notifySeating(`テーブル ${target.object.id} に配膳しました`);
         } else if (customer?.state === "waiting_order") {
+          const menuItem = menuItems[gameData.orders.length % menuItems.length];
           gameData.orders.push({
             id: `O${gameData.orders.length + 1}`,
             tableId: target.object.id,
             customerId: customer.id,
-            dish: "本日のランチ",
+            dish: menuItem.name,
+            dishId: menuItem.id,
+            price: menuItem.price,
             state: "queued",
             cookingRemaining: 8,
           });
           customer.state = "waiting_food";
-          notifySeating(`テーブル ${target.object.id} の注文を厨房へ送りました`);
+          notifySeating(`${menuItem.name}の注文を厨房へ送りました（¥${menuItem.price.toLocaleString("ja-JP")}）`);
         } else if (customer?.state === "waiting_payment") {
           if (gameData.carriedOrderId || gameData.carriedDirtyTableId) {
             notifySeating("持ち物を片付けてからレジへ案内してください");
@@ -1838,6 +1911,11 @@
         box(2.2, 1.18, -10.25, 0.06, 0.45, 0.74, [0.58, 0.39, 0.23]);
         box(2.25, 2.12, -10.2, 0.36, 0.16, 0.22, trim);
         modelHighlight = false;
+        const readyOrders = gameData.orders.filter(order => order.state === "ready");
+        readyOrders.forEach((order, index) => {
+          const offset = (index - (readyOrders.length - 1) / 2) * 0.85;
+          drawFoodModel(order.dishId, [gameData.kitchen.x + offset, 1.94, gameData.kitchen.z], 0.65);
+        });
 
         modelHighlight = isHovered("register", gameData.register);
         box(5, 0.52, -9.35, 1.18, 0.52, 0.48, [0.25, 0.31, 0.29]);
@@ -1874,7 +1952,14 @@
           sphereAt(x, 0.96, z, 0.14, 0.12, 0.14, [0.66, 0.34, 0.19]);
           box(x, 0.9, z, 0.035, 0.13, 0.035, [0.91, 0.83, 0.67]);
           if (table.plates) {
-            sphereAt(x + 0.35, 0.94, z - 0.12, 0.28, 0.04, 0.28, [0.95, 0.94, 0.85]);
+            const order = gameData.orders.find(order =>
+              order.tableId === table.id && order.state === "served");
+            const platePosition = [x + 0.35, 0.89, z - 0.12];
+            if (table.state === "occupied" && order) {
+              drawFoodModel(order.dishId, platePosition, 0.8);
+            } else {
+              drawPlateModel(platePosition, 0.8);
+            }
           }
           modelHighlight = false;
         }
@@ -1936,27 +2021,141 @@
         customerBubble.hidden = false;
       }
 
-      function drawCustomers() {
+      function drawAvatar(avatar, frame, position, yaw, basePose, isHovered = false) {
+        const facing = multiply(translation(position[0], position[1], position[2]), rotationY(yaw));
+        const parts = window.KaedeAvatarModel.parts(
+          avatar,
+          frame.stride,
+          basePose,
+          frame.sitProgress,
+          frame.action,
+          frame.actionProgress,
+        );
+        for (const avatarPart of parts) {
+          if (avatarPart.mesh === "face") {
+            const transform = multiply(
+              multiply(facing, translation(...avatarPart.position)),
+              scaling(...avatarPart.scale),
+            );
+            drawFace(avatarPart, avatar, transform);
+            continue;
+          }
+          const [rotateX, rotateY, rotateZ] = avatarPart.rotation || [0, 0, 0];
+          const transform = multiply(
+            multiply(
+              multiply(
+                multiply(
+                  multiply(facing, translation(...avatarPart.position)),
+                  rotationZ(rotateZ),
+                ),
+                rotationX(rotateX),
+              ),
+              rotationY(rotateY),
+            ),
+            scaling(...avatarPart.scale),
+          );
+          const color = isHovered
+            ? avatarPart.color.map(component => component + (1 - component) * 0.3)
+            : avatarPart.color;
+          draw(avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder : sphere,
+            transform, color);
+        }
+      }
+
+      function drawFoodPart(meshName, origin, offset, scale, color, angle = 0, size = 1) {
+        const transform = multiply(
+          multiply(
+            translation(
+              origin[0] + offset[0] * size,
+              origin[1] + offset[1] * size,
+              origin[2] + offset[2] * size,
+            ),
+            rotationZ(angle),
+          ),
+          scaling(scale[0] * size, scale[1] * size, scale[2] * size),
+        );
+        draw(meshName === "cylinder" ? cylinder : meshName === "cube" ? cube : sphere, transform, color);
+      }
+
+      function drawPlateModel(position, size = 1, isCupSaucer = false) {
+        const plateScale = isCupSaucer ? [0.24, 0.025, 0.22] : [0.42, 0.035, 0.32];
+        draw(
+          sphere,
+          modelMatrix(
+            [position[0], position[1] + 0.025 * size, position[2]],
+            plateScale.map(component => component * size),
+          ),
+          [0.95, 0.93, 0.85],
+        );
+      }
+
+      function drawFoodModel(dishId, position, size = 1) {
+        const item = menuItems.find(menuItem => menuItem.id === dishId);
+        if (!item) throw new Error(`Unknown menu dish: ${dishId}`);
+        const part = (mesh, ox, oy, oz, sx, sy, sz, color, angle = 0) =>
+          drawFoodPart(mesh, position, [ox, oy, oz], [sx, sy, sz], color, angle, size);
+        drawPlateModel(position, size, dishId === "coffee");
+
+        if (dishId === "omurice") {
+          part("sphere", 0, 0.12, 0, 0.23, 0.10, 0.15, [0.87, 0.57, 0.23]);
+          part("sphere", 0, 0.21, 0.015, 0.16, 0.018, 0.028, [0.75, 0.16, 0.10]);
+          part("sphere", 0, 0.22, -0.035, 0.025, 0.012, 0.018, [0.82, 0.24, 0.13]);
+        } else if (dishId === "hamburg") {
+          part("sphere", 0, 0.12, 0, 0.22, 0.09, 0.15, [0.34, 0.18, 0.11]);
+          part("sphere", 0, 0.20, -0.01, 0.19, 0.025, 0.12, [0.47, 0.22, 0.11]);
+          part("sphere", -0.25, 0.08, 0.04, 0.09, 0.04, 0.08, [0.30, 0.48, 0.19]);
+          part("sphere", 0.25, 0.08, -0.02, 0.055, 0.055, 0.055, [0.88, 0.44, 0.12]);
+        } else if (dishId === "curry") {
+          part("sphere", -0.13, 0.12, 0, 0.16, 0.11, 0.15, [0.94, 0.89, 0.72]);
+          part("sphere", 0.14, 0.075, 0, 0.18, 0.065, 0.15, [0.43, 0.23, 0.10]);
+          part("cube", 0.08, 0.14, -0.03, 0.045, 0.04, 0.045, [0.91, 0.48, 0.12]);
+          part("cube", 0.20, 0.13, 0.06, 0.05, 0.04, 0.05, [0.76, 0.56, 0.28]);
+        } else if (dishId === "napolitan") {
+          for (const [ox, oz, angle] of [
+            [-0.12, -0.04, -0.8], [-0.05, 0.035, 0.7], [0.02, -0.035, -0.4],
+            [0.09, 0.035, 0.9], [0.15, -0.015, -0.7],
+          ]) {
+            part("cylinder", ox, 0.12, oz, 0.028, 0.09, 0.028, [0.76, 0.25, 0.08], angle);
+          }
+          part("sphere", -0.18, 0.13, 0.09, 0.045, 0.035, 0.04, [0.79, 0.30, 0.12]);
+          part("sphere", 0.18, 0.13, -0.07, 0.045, 0.035, 0.04, [0.79, 0.30, 0.12]);
+          part("sphere", 0, 0.19, 0.01, 0.035, 0.018, 0.03, [0.30, 0.52, 0.20]);
+        } else if (dishId === "fried-shrimp") {
+          for (const ox of [-0.16, 0, 0.16]) {
+            part("sphere", ox, 0.10, 0, 0.105, 0.045, 0.045, [0.91, 0.56, 0.20], ox * 1.5);
+            part("sphere", ox + 0.075, 0.11, 0, 0.035, 0.035, 0.035, [0.96, 0.78, 0.40]);
+          }
+          part("sphere", 0, 0.075, 0.17, 0.12, 0.025, 0.07, [0.34, 0.55, 0.23]);
+          part("sphere", 0.28, 0.08, -0.12, 0.07, 0.025, 0.07, [0.95, 0.72, 0.22]);
+        } else if (dishId === "pudding") {
+          part("cylinder", 0, 0.12, 0, 0.12, 0.095, 0.12, [0.91, 0.68, 0.31]);
+          part("sphere", 0, 0.22, 0, 0.12, 0.025, 0.12, [0.48, 0.22, 0.09]);
+          part("sphere", 0, 0.25, 0, 0.045, 0.015, 0.04, [0.89, 0.69, 0.38]);
+        } else if (dishId === "coffee") {
+          part("cylinder", 0, 0.12, 0, 0.12, 0.10, 0.12, [0.92, 0.88, 0.77]);
+          part("sphere", 0, 0.22, 0, 0.095, 0.018, 0.095, [0.27, 0.15, 0.09]);
+          part("sphere", 0.13, 0.12, 0, 0.045, 0.06, 0.03, [0.92, 0.88, 0.77]);
+        }
+      }
+
+      function drawCustomers(deltaTime) {
         for (const customer of gameData.customers) {
-          if (customer.state === "departed") continue;
-          const seated = customer.tableId !== null && customer.state !== "walking";
-          const y = seated ? 0.9 : 0.95;
-          const hovered = hoveredTarget?.type === "customer" && hoveredTarget.object === customer;
-          const tintIfHovered = color => hovered
-            ? color.map(component => component + (1 - component) * 0.3)
-            : color;
-          const color = gameData.seating.customerId === customer.id ? [0.73, 0.85, 0.36] : [0.71, 0.35, 0.29];
-          draw(cube, modelMatrix([customer.x, y, customer.z], [0.33, 0.4, 0.22]), tintIfHovered(color));
-          draw(sphere, modelMatrix([customer.x, y + 0.65, customer.z], [0.28, 0.3, 0.28]), tintIfHovered([0.92, 0.72, 0.54]));
-          if (customer.state === "eating" || customer.state === "waiting_payment") {
-            const table = gameData.tables.find(table => table.id === customer.tableId);
-            draw(sphere, modelMatrix([table.x, 0.94, table.z + 0.35], [0.32, 0.04, 0.32]), [0.95, 0.94, 0.85]);
-            draw(sphere, modelMatrix([table.x, 1, table.z + 0.35], [0.2, 0.06, 0.2]), [0.72, 0.43, 0.22]);
+          if (customer.state === "departed") {
+            customerMotions.delete(customer.id);
+            continue;
           }
-          for (const side of [-1, 1]) {
-            draw(cube, modelMatrix([customer.x + side * 0.44, y, customer.z], [0.1, 0.36, 0.12]), tintIfHovered(color));
-            draw(cube, modelMatrix([customer.x + side * 0.17, seated ? 0.3 : 0.29, customer.z - (seated ? 0.2 : 0)], [0.13, 0.29, seated ? 0.3 : 0.14]), tintIfHovered([0.23, 0.26, 0.29]));
-          }
+          const pose = customerBasePose(customer);
+          const motion = getCustomerMotion(customer, pose);
+          setMotionClip(motion, customerMotionClip(customer.state));
+          const frame = motion.controller.update(deltaTime, { pose });
+          drawAvatar(
+            customerAvatar,
+            frame,
+            [customer.x, 0, customer.z],
+            customerYaw(customer, pose),
+            pose,
+            hoveredTarget?.type === "customer" && hoveredTarget.object === customer,
+          );
         }
       }
 
@@ -2152,10 +2351,15 @@
           const speed = 5.2 * deltaTime;
           movePlayerWithCollisions(moveX, moveZ, speed);
           player.yaw = Math.atan2(-moveX, -moveZ);
-          animationTime += deltaTime * 10;
-        } else {
-          animationTime += deltaTime * 2;
         }
+        const actionActive = playerActionClip && gameData.business.elapsed < playerActionUntil;
+        if (playerActionClip && !actionActive) playerActionClip = null;
+        const carrying = gameData.carriedOrderId || gameData.carriedDirtyTableId;
+        const playerClip = inputLength > 0
+          ? carrying ? "carry" : "walk"
+          : actionActive ? playerActionClip : null;
+        setMotionClip(playerMotion, playerClip);
+        const playerFrame = playerMotion.controller.update(deltaTime, { pose: "standing" });
 
         let eye;
         let target;
@@ -2201,44 +2405,20 @@
         draw(ground, identity(), [0.70, 0.65, 0.55]);
         draw(grid, identity(), [0.54, 0.51, 0.44]);
         drawRestaurant();
-        drawCustomers();
+        drawCustomers(deltaTime);
 
         if (!firstPerson) {
-          const stride = inputLength > 0 ? Math.sin(animationTime) : 0;
-          const base = translation(player.x, 0, player.z);
-          const facing = multiply(base, rotationY(player.yaw));
-          const part = (mesh, position, scale, color, rotation = [0, 0, 0]) => {
-            const transform = multiply(
-              multiply(
-                multiply(
-                  multiply(
-                    multiply(facing, translation(position[0], position[1], position[2])),
-                    rotationZ(rotation[2]),
-                  ),
-                  rotationX(rotation[0]),
-                ),
-                rotationY(rotation[1]),
-              ),
-              scaling(scale[0], scale[1], scale[2]),
-            );
-            draw(mesh, transform, color);
-          };
-          for (const avatarPart of window.KaedeAvatarModel.parts(playerAvatar, stride, "standing")) {
-            if (avatarPart.mesh === "face") {
-              const transform = multiply(
-                multiply(facing, translation(...avatarPart.position)),
-                scaling(...avatarPart.scale),
-              );
-              drawFace(avatarPart, playerAvatar, transform);
-            } else {
-              part(
-                avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder : sphere,
-                avatarPart.position,
-                avatarPart.scale,
-                avatarPart.color,
-                avatarPart.rotation,
-              );
-            }
+          drawAvatar(playerAvatar, playerFrame, [player.x, 0, player.z], player.yaw, "standing");
+          const carryPosition = [
+            player.x + Math.sin(player.yaw) * 0.42,
+            1.18,
+            player.z + Math.cos(player.yaw) * 0.42,
+          ];
+          const carriedOrder = gameData.orders.find(order => order.id === gameData.carriedOrderId);
+          if (carriedOrder) {
+            drawFoodModel(carriedOrder.dishId, carryPosition, 0.6);
+          } else if (gameData.carriedDirtyTableId) {
+            drawPlateModel(carryPosition, 0.6);
           }
         }
 
