@@ -155,24 +155,26 @@
     return canvas;
   }
 
-  function buildPoseParts(avatar, stride, pose, action = "idle", actionProgress = 0) {
+  function segmentTransform(start, end, radius, depth) {
+    const direction = end.map((value, axis) => value - start[axis]);
+    const length = Math.hypot(...direction);
+    const horizontalLength = Math.hypot(direction[0], direction[1]);
+    return {
+      position: start.map((value, axis) => (value + end[axis]) / 2),
+      scale: [radius, length / 2 + radius * 0.18, depth],
+      rotation: [Math.atan2(direction[2], horizontalLength), 0, Math.atan2(-direction[0], direction[1])],
+    };
+  }
+
+  function buildPoseParts(avatar, stride, pose, action = "idle", actionProgress = 0, segments) {
     const result = [];
     const add = (mesh, position, scale, hex, rotation = [0, 0, 0]) => {
       result.push({ mesh, position, scale, color: color(hex), rotation });
     };
     const addSegment = (start, end, radius, depth, hex, mesh = "sphere") => {
-      const direction = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
-      const length = Math.hypot(...direction);
-      const horizontalLength = Math.hypot(direction[0], direction[1]);
-      const rotationZ = Math.atan2(-direction[0], direction[1]);
-      const rotationX = Math.atan2(direction[2], horizontalLength);
-      add(
-        mesh,
-        start.map((value, axis) => (value + end[axis]) / 2),
-        [radius, length / 2 + radius * 0.18, depth],
-        hex,
-        [rotationX, 0, rotationZ],
-      );
+      const { position, scale, rotation } = segmentTransform(start, end, radius, depth);
+      if (segments) segments[result.length] = { start, end, radius, depth };
+      add(mesh, position, scale, hex, rotation);
     };
     const addJoint = (position, radius, hex) => add("sphere", position, [radius, radius, radius], hex);
 
@@ -341,11 +343,24 @@
     if (progress === 0) return buildPoseParts(avatar, stride, "standing", action, actionProgress);
     if (progress === 1) return buildPoseParts(avatar, 0, "sitting", action, actionProgress);
 
-    const standing = buildPoseParts(avatar, stride, "standing", action, actionProgress);
-    const sitting = buildPoseParts(avatar, 0, "sitting", action, actionProgress);
+    const standingSegments = [];
+    const sittingSegments = [];
+    const standing = buildPoseParts(avatar, stride, "standing", action, actionProgress, standingSegments);
+    const sitting = buildPoseParts(avatar, 0, "sitting", action, actionProgress, sittingSegments);
     return standing.map((part, index) => {
       const seatedPart = sitting[index];
       const blend = (from, to) => from.map((value, axis) => value + (to[axis] - value) * progress);
+      const standingSegment = standingSegments[index];
+      if (standingSegment) {
+        const seatedSegment = sittingSegments[index];
+        const transform = segmentTransform(
+          blend(standingSegment.start, seatedSegment.start),
+          blend(standingSegment.end, seatedSegment.end),
+          standingSegment.radius,
+          standingSegment.depth,
+        );
+        return { mesh: part.mesh, ...transform, color: blend(part.color, seatedPart.color) };
+      }
       return {
         mesh: part.mesh,
         position: blend(part.position, seatedPart.position),
