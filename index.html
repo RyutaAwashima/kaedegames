@@ -701,6 +701,7 @@
       const cube = createCube();
       const sphere = createSphere(16, 10);
       const cylinder = createCylinder(20);
+      const longHair = createMesh(window.KaedeAvatarModel.longHairMesh());
       const ground = createPlane(200);
       const grid = createGrid();
 
@@ -965,6 +966,7 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
         gl.enableVertexAttribArray(attributes.position);
         gl.enableVertexAttribArray(attributes.normal);
+        gl.disableVertexAttribArray(attributes.uv);
         gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 24, 0);
         gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 24, 12);
         gl.uniform1i(uniforms.useTexture, 0);
@@ -2232,7 +2234,8 @@
               drawFace(avatarPart, playerAvatar, transform);
             } else {
               part(
-                avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder : sphere,
+                avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder
+                  : avatarPart.mesh === "hair-long" ? longHair : sphere,
                 avatarPart.position,
                 avatarPart.scale,
                 avatarPart.color,

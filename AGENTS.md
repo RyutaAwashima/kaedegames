@@ -85,7 +85,7 @@ function renderAvatar(avatar, deltaSeconds, basePose) {
 
 `parts()` は `{ mesh, position, scale, color, rotation }` の配列を返す。`position` はアバターのローカル座標、`rotation` はラジアンの `[x, y, z]`、`color` はRGBの0〜1。モデル行列は既存描画と同じ `ワールド位置・向き × translation × rotationZ × rotationX × rotationY × scaling` の順で合成する。パーツには `rotation` がない場合もあるため、通常パーツでは `[0, 0, 0]` を既定とする。
 
-`mesh` は `cube`、`sphere`、`cylinder`、`face`。`face` は通常の球ではなく、`KaedeAvatarModel.faceTexture(avatar)` とUV付きの顔メッシュによる透過描画が必要。既存の `index.html` の `drawFace` と `avatar-editor-3d.js` を参照する。`chairParts()` はプレビュー用の椅子パーツであり、店舗内の既存の椅子と重ねて描かない。
+`mesh` は `cube`、`sphere`、`cylinder`、`face`、`hair-long`。`hair-long` は `KaedeAvatarModel.longHairMesh()` が返す頂点データ（位置3値・法線3値を交互に並べた三角形）からメッシュを生成する。`face` は通常の球ではなく、`KaedeAvatarModel.faceTexture(avatar)` とUV付きの顔メッシュによる透過描画が必要。既存の `index.html` の `drawFace` と `avatar-editor-3d.js` を参照する。`chairParts()` はプレビュー用の椅子パーツであり、店舗内の既存の椅子と重ねて描かない。
 
 ## 統合時の確認
 

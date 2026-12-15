@@ -148,7 +148,12 @@
     return createMesh(vertices);
   }
 
-  const meshes = { cube: createCube(), sphere: createSphere(18, 12), cylinder: createCylinder(20) };
+  const meshes = {
+    cube: createCube(),
+    sphere: createSphere(18, 12),
+    cylinder: createCylinder(20),
+    "hair-long": createMesh(window.KaedeAvatarModel.longHairMesh()),
+  };
 
   function createFacePatch() {
     const vertices = [];
