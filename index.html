@@ -935,12 +935,65 @@
         }))),
         kitchen: { id: "kitchen", x: 0, z: -10.25 },
         register: { id: "register", x: 5, z: -9.35 },
+        decorations: [-11.2, 11.2].flatMap(x => [-9.5, 10].map(z => ({
+          id: `D${x}_${z}`,
+          x,
+          z,
+        }))),
         customers: [],
         orders: [],
         carriedOrderId: null,
         carriedDirtyTableId: null,
         seating: { customerId: null, nextArrival: 0 },
       };
+      const staticColliders = [
+        { id: "kitchen", minX: -3.62, maxX: 3.62, minZ: -11.13, maxZ: -9.37 },
+        { id: "register", minX: 4.1, maxX: 5.9, minZ: -10.0, maxZ: -8.55 },
+        ...gameData.decorations.map(decoration => ({
+          id: decoration.id,
+          minX: decoration.x - 1.05,
+          maxX: decoration.x + 1.05,
+          minZ: decoration.z - 1.05,
+          maxZ: decoration.z + 1.05,
+        })),
+        ...gameData.tables.flatMap(table => [
+          {
+            id: `table-${table.id}`,
+            minX: table.x - 1.22,
+            maxX: table.x + 1.22,
+            minZ: table.z - 0.9,
+            maxZ: table.z + 0.9,
+          },
+          {
+            id: `chair-${table.id}-left`,
+            minX: table.x - 2.52,
+            maxX: table.x - 1.32,
+            minZ: table.z - 0.55,
+            maxZ: table.z + 0.55,
+          },
+          {
+            id: `chair-${table.id}-right`,
+            minX: table.x + 1.32,
+            maxX: table.x + 2.52,
+            minZ: table.z - 0.55,
+            maxZ: table.z + 0.55,
+          },
+          {
+            id: `chair-${table.id}-front`,
+            minX: table.x - 0.55,
+            maxX: table.x + 0.55,
+            minZ: table.z - 1.98,
+            maxZ: table.z - 0.82,
+          },
+          {
+            id: `chair-${table.id}-back`,
+            minX: table.x - 0.55,
+            maxX: table.x + 0.55,
+            minZ: table.z + 0.82,
+            maxZ: table.z + 1.98,
+          },
+        ]),
+      ];
       const keys = new Set();
       const pointerStatus = document.querySelector("#pointer-status");
       const modeToggle = document.querySelector("#mode-toggle");
@@ -1504,11 +1557,43 @@
             minimum: [customer.x - 0.4, customer.tableId && customer.state !== "walking" ? 0.48 : 0, customer.z - 0.3],
             maximum: [customer.x + 0.4, customer.tableId && customer.state !== "walking" ? 1.85 : 2.05, customer.z + 0.3],
           })),
-          ...gameData.tables.map(table => ({
-            type: "table",
-            object: table,
-            minimum: [table.x - 1.22, 0, table.z - 0.9],
-            maximum: [table.x + 1.22, 0.89, table.z + 0.9],
+          ...gameData.tables.flatMap(table => [
+            {
+              type: "table",
+              object: table,
+              minimum: [table.x - 1.22, 0, table.z - 0.9],
+              maximum: [table.x + 1.22, 0.89, table.z + 0.9],
+            },
+            {
+              type: "table",
+              object: table,
+              minimum: [table.x - 2.52, 0, table.z - 0.55],
+              maximum: [table.x - 1.32, 1.2, table.z + 0.55],
+            },
+            {
+              type: "table",
+              object: table,
+              minimum: [table.x + 1.32, 0, table.z - 0.55],
+              maximum: [table.x + 2.52, 1.2, table.z + 0.55],
+            },
+            {
+              type: "table",
+              object: table,
+              minimum: [table.x - 0.55, 0, table.z - 1.98],
+              maximum: [table.x + 0.55, 1.2, table.z - 0.82],
+            },
+            {
+              type: "table",
+              object: table,
+              minimum: [table.x - 0.55, 0, table.z + 0.82],
+              maximum: [table.x + 0.55, 1.2, table.z + 1.98],
+            },
+          ]),
+          ...gameData.decorations.map(decoration => ({
+            type: "decoration",
+            object: decoration,
+            minimum: [decoration.x - 0.78, 0, decoration.z - 0.78],
+            maximum: [decoration.x + 0.78, 1.95, decoration.z + 0.78],
           })),
           {
             type: "kitchen",
@@ -1542,6 +1627,8 @@
             ? `お客さん ${customer.id}: ${customerStates[customer.state]}`
             : activeTarget.type === "table"
             ? `テーブル ${activeTarget.object.id}: ${customer ? customerStates[customer.state] : tableStates[activeTarget.object.state]}`
+            : activeTarget.type === "decoration"
+            ? `飾り ${activeTarget.object.id}`
             : activeTarget.type === "register"
             ? gameData.customers.some(customer => customer.state === "paying")
               ? "レジ: 支払いを受ける"
@@ -1565,12 +1652,18 @@
       updateViewControls();
 
       function drawRestaurant() {
+        let modelHighlight = false;
+        const applyModelHighlight = color => modelHighlight
+          ? color.map(component => component + (1 - component) * 0.3)
+          : color;
         const box = (x, y, z, width, height, depth, color, yaw = 0) => {
-          draw(cube, modelMatrix([x, y, z], [width, height, depth], yaw), color);
+          draw(cube, modelMatrix([x, y, z], [width, height, depth], yaw), applyModelHighlight(color));
         };
         const sphereAt = (x, y, z, width, height, depth, color) => {
-          draw(sphere, modelMatrix([x, y, z], [width, height, depth]), color);
+          draw(sphere, modelMatrix([x, y, z], [width, height, depth]), applyModelHighlight(color));
         };
+        const isHovered = (type, object) =>
+          hoveredTarget?.type === type && hoveredTarget.object === object;
 
         const wall = [0.78, 0.72, 0.62];
         const trim = [0.24, 0.29, 0.27];
@@ -1613,21 +1706,26 @@
         box(entranceOpen * 3, 1.08, 12.77, 1.42, 0.95, 0.035, [0.28, 0.48, 0.49]);
         box(entranceOpen * 3, 1.35, 12.68, 0.18, 0.025, 0.035, brass);
 
+        modelHighlight = isHovered("kitchen", gameData.kitchen);
         box(0, 0.9, -10.25, 3.35, 0.9, 0.72, [0.34, 0.25, 0.19]);
         box(0, 1.82, -10.25, 3.62, 0.12, 0.88, [0.31, 0.28, 0.23]);
         box(0, 0.82, -9.49, 3.28, 0.1, 0.035, brass);
         box(-2.2, 1.18, -10.25, 0.06, 0.45, 0.74, [0.58, 0.39, 0.23]);
         box(2.2, 1.18, -10.25, 0.06, 0.45, 0.74, [0.58, 0.39, 0.23]);
         box(2.25, 2.12, -10.2, 0.36, 0.16, 0.22, trim);
+        modelHighlight = false;
 
+        modelHighlight = isHovered("register", gameData.register);
         box(5, 0.9, -9.35, 1.18, 0.9, 0.48, [0.25, 0.31, 0.29]);
         box(5, 1.82, -9.35, 1.32, 0.12, 0.58, [0.71, 0.48, 0.22]);
         box(5, 1.98, -9.35, 0.72, 0.36, 0.22, trim);
         box(5, 2.02, -9.22, 0.52, 0.24, 0.025, [0.28, 0.57, 0.60]);
         box(5.72, 1.82, -9.35, 0.1, 0.16, 0.1, [0.18, 0.20, 0.19]);
+        modelHighlight = false;
 
         for (const table of gameData.tables) {
           const { x, z } = table;
+          modelHighlight = isHovered("table", table);
           box(x, 0.79, z, 1.22, 0.1, 0.9, table.state === "available" ? tabletop : table.state === "dirty" ? [0.48, 0.36, 0.27] : [0.66, 0.43, 0.22]);
           box(x - 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
           box(x + 0.91, 0.4, z - 0.63, 0.08, 0.4, 0.08, wood);
@@ -1654,6 +1752,7 @@
           if (table.plates) {
             sphereAt(x + 0.35, 0.94, z - 0.12, 0.28, 0.04, 0.28, [0.95, 0.94, 0.85]);
           }
+          modelHighlight = false;
         }
 
         for (const x of [-8, -4, 4, 8]) {
@@ -1664,12 +1763,13 @@
           }
         }
 
-        for (const x of [-11.2, 11.2]) {
-          for (const z of [-9.5, 10]) {
-            box(x, 0.36, z, 0.58, 0.36, 0.58, [0.36, 0.25, 0.19]);
-            box(x, 0.85, z, 0.43, 0.65, 0.43, [0.22, 0.35, 0.27]);
-            sphereAt(x, 1.65, z, 0.78, 0.72, 0.78, [0.24, 0.40, 0.29]);
-          }
+        for (const decoration of gameData.decorations) {
+          const { x, z } = decoration;
+          modelHighlight = isHovered("decoration", decoration);
+          box(x, 0.36, z, 0.58, 0.36, 0.58, [0.36, 0.25, 0.19]);
+          box(x, 0.85, z, 0.43, 0.65, 0.43, [0.22, 0.35, 0.27]);
+          sphereAt(x, 1.65, z, 0.78, 0.72, 0.78, [0.24, 0.40, 0.29]);
+          modelHighlight = false;
         }
       }
 
@@ -1717,17 +1817,21 @@
           if (customer.state === "departed") continue;
           const seated = customer.tableId !== null && customer.state !== "walking";
           const y = seated ? 0.9 : 0.95;
+          const hovered = hoveredTarget?.type === "customer" && hoveredTarget.object === customer;
+          const tintIfHovered = color => hovered
+            ? color.map(component => component + (1 - component) * 0.3)
+            : color;
           const color = gameData.seating.customerId === customer.id ? [0.73, 0.85, 0.36] : [0.71, 0.35, 0.29];
-          draw(cube, modelMatrix([customer.x, y, customer.z], [0.33, 0.4, 0.22]), color);
-          draw(sphere, modelMatrix([customer.x, y + 0.65, customer.z], [0.28, 0.3, 0.28]), [0.92, 0.72, 0.54]);
+          draw(cube, modelMatrix([customer.x, y, customer.z], [0.33, 0.4, 0.22]), tintIfHovered(color));
+          draw(sphere, modelMatrix([customer.x, y + 0.65, customer.z], [0.28, 0.3, 0.28]), tintIfHovered([0.92, 0.72, 0.54]));
           if (customer.state === "eating" || customer.state === "waiting_payment") {
             const table = gameData.tables.find(table => table.id === customer.tableId);
             draw(sphere, modelMatrix([table.x, 0.94, table.z + 0.35], [0.32, 0.04, 0.32]), [0.95, 0.94, 0.85]);
             draw(sphere, modelMatrix([table.x, 1, table.z + 0.35], [0.2, 0.06, 0.2]), [0.72, 0.43, 0.22]);
           }
           for (const side of [-1, 1]) {
-            draw(cube, modelMatrix([customer.x + side * 0.44, y, customer.z], [0.1, 0.36, 0.12]), color);
-            draw(cube, modelMatrix([customer.x + side * 0.17, seated ? 0.3 : 0.29, customer.z - (seated ? 0.2 : 0)], [0.13, 0.29, seated ? 0.3 : 0.14]), [0.23, 0.26, 0.29]);
+            draw(cube, modelMatrix([customer.x + side * 0.44, y, customer.z], [0.1, 0.36, 0.12]), tintIfHovered(color));
+            draw(cube, modelMatrix([customer.x + side * 0.17, seated ? 0.3 : 0.29, customer.z - (seated ? 0.2 : 0)], [0.13, 0.29, seated ? 0.3 : 0.14]), tintIfHovered([0.23, 0.26, 0.29]));
           }
         }
       }
@@ -1878,6 +1982,26 @@
         }
       }
 
+      function circleIntersectsCollider(x, z, radius, collider) {
+        const closestX = Math.max(collider.minX, Math.min(x, collider.maxX));
+        const closestZ = Math.max(collider.minZ, Math.min(z, collider.maxZ));
+        const offsetX = x - closestX;
+        const offsetZ = z - closestZ;
+        return offsetX * offsetX + offsetZ * offsetZ < radius * radius;
+      }
+
+      function canPlayerOccupy(x, z) {
+        if (x < -11 || x > 11 || z < -11 || z > 11) return false;
+        return !staticColliders.some(collider => circleIntersectsCollider(x, z, 0.38, collider));
+      }
+
+      function movePlayerWithCollisions(moveX, moveZ, distance) {
+        const nextX = player.x + moveX * distance;
+        const nextZ = player.z + moveZ * distance;
+        if (canPlayerOccupy(nextX, player.z)) player.x = nextX;
+        if (canPlayerOccupy(player.x, nextZ)) player.z = nextZ;
+      }
+
       window.addEventListener("resize", resize);
       gl.enable(gl.DEPTH_TEST);
       gl.clearColor(0.39, 0.58, 0.62, 1);
@@ -1902,8 +2026,7 @@
           const moveX = (forwardX * forwardInput + rightX * sideInput) / inputLength;
           const moveZ = (forwardZ * forwardInput + rightZ * sideInput) / inputLength;
           const speed = 5.2 * deltaTime;
-          player.x = Math.max(-11, Math.min(11, player.x + moveX * speed));
-          player.z = Math.max(-11, Math.min(11, player.z + moveZ * speed));
+          movePlayerWithCollisions(moveX, moveZ, speed);
           player.yaw = Math.atan2(-moveX, -moveZ);
           animationTime += deltaTime * 10;
         } else {
