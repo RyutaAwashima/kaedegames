@@ -534,7 +534,7 @@
     <div class="control"><span>案内受付／テーブルへ案内</span><kbd>E</kbd></div>
     <div class="control"><span>注文／料理受取／配膳</span><kbd>E</kbd></div>
     <div class="control"><span>会計／片付け／皿の返却</span><kbd>E</kbd></div>
-    <div class="control"><span>料理／皿を長押しして投げる</span><kbd>F</kbd><span>／固定中マウス左（離すと投げる）</span></div>
+    <div class="control"><span>料理／皿／近くのお客さんを長押しして投げる</span><kbd>F</kbd><span>／固定中マウス左（離すと投げる）</span></div>
     <div class="control"><span>落ちた料理／皿を拾う</span><kbd>E</kbd></div>
     <div class="control"><span>一時停止／再開</span><kbd>P</kbd></div>
     <p class="hint" id="view-hint">画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動してください。</p>
@@ -1594,6 +1594,39 @@
             continue;
           }
 
+          if (item.kind === "customer" && item.y <= 0.12 && item.velocityY < 0) {
+            const customer = gameData.customers.find(candidate => candidate.id === item.customerId);
+            if (customer) {
+              customer.thrown = false;
+              customer.x = item.x;
+              customer.z = item.z;
+              let routeIndex = -1;
+              if (customer.route.length) {
+                routeIndex = customer.route.findIndex(destination =>
+                  Math.hypot(destination.x - item.x, destination.z - item.z) <= 0.9);
+              }
+              if (routeIndex >= 0) {
+                const destination = customer.route[routeIndex];
+                customer.x = destination.x;
+                customer.z = destination.z;
+                customer.route = customer.route.slice(routeIndex + 1);
+                if (!customer.route.length) {
+                  if (customer.state === "arriving") customer.state = "waiting";
+                  else if (customer.state === "leaving") customer.state = "departed";
+                  else if (customer.state === "walking_to_register") customer.state = "paying";
+                  else customer.state = "waiting_order";
+                }
+                notifySeating(`お客さん ${customer.id} が移動先に着地しました`);
+              } else if (["walking", "walking_to_register", "arriving", "leaving"].includes(customer.state)) {
+                notifySeating(`お客さん ${customer.id} は移動先ではない場所に着地し、歩行を再開しました`);
+              } else {
+                notifySeating(`お客さん ${customer.id} が床に着地しました`);
+              }
+            }
+            gameData.thrownItems.splice(gameData.thrownItems.indexOf(item), 1);
+            continue;
+          }
+
           if (item.y <= 0.12) {
             item.y = 0.12;
             gameData.droppedItems.push({
@@ -1864,6 +1897,7 @@
           }
         }
         for (const customer of gameData.customers) {
+          if (customer.thrown) continue;
           if (!["walking", "walking_to_register", "arriving", "leaving"].includes(customer.state)) continue;
           let remainingDistance = 2.3 * deltaTime;
           while (customer.route.length && remainingDistance > 0) {
@@ -2374,14 +2408,29 @@
             if (order) {
               drawFoodModel(order.dishId, [item.x, item.y, item.z], 0.6, item.rotation);
             }
-          } else {
+          } else if (item.kind === "plate") {
             drawPlateModel([item.x, item.y, item.z], 0.6, false, item.rotation);
+          } else if (item.kind === "customer") {
+            const customer = gameData.customers.find(candidate => candidate.id === item.customerId);
+            if (customer) {
+              const pose = customerBasePose(customer);
+              const motion = getCustomerMotion(customer, pose);
+              const frame = motion.controller.update(0.016, { pose });
+              drawAvatar(
+                customerAvatar,
+                frame,
+                [item.x, item.y - 0.1, item.z],
+                item.rotation,
+                pose,
+              );
+            }
           }
         }
       }
 
       function drawCustomers(deltaTime) {
         for (const customer of gameData.customers) {
+          if (customer.thrown) continue;
           if (customer.state === "departed") {
             customerMotions.delete(customer.id);
             continue;
