@@ -2141,6 +2141,41 @@
         }
       }
 
+      function drawFirstPersonHands(eye, target, frame) {
+        const forward = normalize([
+          target[0] - eye[0],
+          target[1] - eye[1],
+          target[2] - eye[2],
+        ]);
+        const right = normalize([Math.cos(cameraYaw), 0, -Math.sin(cameraYaw)]);
+        const up = normalize(cross(right, forward));
+        const armSwing = frame.stride * 0.05;
+        const outfitColor = window.KaedeAvatarModel.color(playerAvatar.outfitColor);
+        const skinColor = window.KaedeAvatarModel.color(playerAvatar.skinTone);
+        const offset = (side, depth, height) => [
+          eye[0] + right[0] * side + forward[0] * depth + up[0] * height,
+          eye[1] + right[1] * side + forward[1] * depth + up[1] * height,
+          eye[2] + right[2] * side + forward[2] * depth + up[2] * height,
+        ];
+
+        for (const side of [-1, 1]) {
+          const sleevePosition = offset(side * 0.32, 0.54 + armSwing * side, -0.31);
+          const forearmPosition = offset(side * 0.24, 0.72 - armSwing * side, -0.52);
+          const handPosition = offset(side * 0.16, 0.82 - armSwing * side, -0.62);
+          draw(cube, modelMatrix(sleevePosition, [0.16, 0.34, 0.16]), outfitColor);
+          draw(cube, modelMatrix(forearmPosition, [0.13, 0.30, 0.13]), skinColor);
+          draw(sphere, modelMatrix(handPosition, [0.12, 0.11, 0.11]), skinColor);
+        }
+
+        const carriedOrder = gameData.orders.find(order => order.id === gameData.carriedOrderId);
+        const itemPosition = offset(0, 0.92, -0.70);
+        if (carriedOrder) {
+          drawFoodModel(carriedOrder.dishId, itemPosition, 0.48);
+        } else if (gameData.carriedDirtyTableId) {
+          drawPlateModel(itemPosition, 0.48);
+        }
+      }
+
       function drawCustomers(deltaTime) {
         for (const customer of gameData.customers) {
           if (customer.state === "departed") {
@@ -2423,6 +2458,8 @@
           } else if (gameData.carriedDirtyTableId) {
             drawPlateModel(carryPosition, 0.6);
           }
+        } else {
+          drawFirstPersonHands(eye, target, playerFrame);
         }
 
         requestAnimationFrame(render);
