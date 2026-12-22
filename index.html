@@ -732,40 +732,15 @@
       const cube = createCube();
       const sphere = createSphere(16, 10);
       const cylinder = createCylinder(20);
+      const torso = createMesh(window.KaedeAvatarModel.torsoMesh());
+      const limb = createMesh(window.KaedeAvatarModel.limbMesh());
+      const head = createMesh(window.KaedeAvatarModel.headMesh());
       const longHair = createMesh(window.KaedeAvatarModel.longHairMesh());
       const ground = createPlane(200);
       const grid = createGrid();
 
       function createFacePatch() {
-        const vertices = [];
-        const columns = 32;
-        const rows = 36;
-        const minX = -0.23;
-        const minY = -0.17;
-        const width = 0.46;
-        const height = 0.34;
-        const vertex = (column, row) => {
-          const u = column / columns;
-          const v = row / rows;
-          const x = minX + u * width;
-          const y = minY + v * height;
-          const nx = x / 0.32;
-          const ny = y / 0.27;
-          const nz = Math.sqrt(Math.max(0.01, 1 - nx * nx - ny * ny));
-          const normal = normalize([nx / 0.32, ny / 0.27, nz / 0.245]);
-          return [x, y, 0.245 * nz + 0.0015, ...normal, u, v];
-        };
-        const triangle = (a, b, c) => vertices.push(...a, ...b, ...c);
-        for (let row = 0; row < rows; row++) {
-          for (let column = 0; column < columns; column++) {
-            const bottomLeft = vertex(column, row);
-            const bottomRight = vertex(column + 1, row);
-            const topRight = vertex(column + 1, row + 1);
-            const topLeft = vertex(column, row + 1);
-            triangle(bottomLeft, bottomRight, topRight);
-            triangle(bottomLeft, topRight, topLeft);
-          }
-        }
+        const vertices = window.KaedeAvatarModel.facePatchMesh();
         const buffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
@@ -2315,6 +2290,8 @@
             ? avatarPart.color.map(component => component + (1 - component) * 0.3)
             : avatarPart.color;
           draw(avatarPart.mesh === "cube" ? cube : avatarPart.mesh === "cylinder" ? cylinder
+            : avatarPart.mesh === "torso" ? torso : avatarPart.mesh === "limb" ? limb
+            : avatarPart.mesh === "head" ? head
             : avatarPart.mesh === "hair-long" ? longHair : sphere,
           transform, color);
         }

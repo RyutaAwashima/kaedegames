@@ -152,39 +152,14 @@
     cube: createCube(),
     sphere: createSphere(18, 12),
     cylinder: createCylinder(20),
+    torso: createMesh(window.KaedeAvatarModel.torsoMesh()),
+    limb: createMesh(window.KaedeAvatarModel.limbMesh()),
+    head: createMesh(window.KaedeAvatarModel.headMesh()),
     "hair-long": createMesh(window.KaedeAvatarModel.longHairMesh()),
   };
 
   function createFacePatch() {
-    const vertices = [];
-    const columns = 32;
-    const rows = 36;
-    const minX = -0.23;
-    const minY = -0.17;
-    const width = 0.46;
-    const height = 0.34;
-    const vertex = (column, row) => {
-      const u = column / columns;
-      const v = row / rows;
-      const x = minX + u * width;
-      const y = minY + v * height;
-      const nx = x / 0.32;
-      const ny = y / 0.27;
-      const nz = Math.sqrt(Math.max(0.01, 1 - nx * nx - ny * ny));
-      const normal = normalize([nx / 0.32, ny / 0.27, nz / 0.245]);
-      return [x, y, 0.245 * nz + 0.0015, ...normal, u, v];
-    };
-    const triangle = (a, b, c) => vertices.push(...a, ...b, ...c);
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const bottomLeft = vertex(column, row);
-        const bottomRight = vertex(column + 1, row);
-        const topRight = vertex(column + 1, row + 1);
-        const topLeft = vertex(column, row + 1);
-        triangle(bottomLeft, bottomRight, topRight);
-        triangle(bottomLeft, topRight, topLeft);
-      }
-    }
+    const vertices = window.KaedeAvatarModel.facePatchMesh();
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
@@ -317,6 +292,7 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     gl.enableVertexAttribArray(attributes.position);
     gl.enableVertexAttribArray(attributes.normal);
+    gl.disableVertexAttribArray(attributes.uv);
     gl.vertexAttribPointer(attributes.position, 3, gl.FLOAT, false, 24, 0);
     gl.vertexAttribPointer(attributes.normal, 3, gl.FLOAT, false, 24, 12);
     gl.uniform1i(uniforms.useTexture, 0);
