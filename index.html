@@ -196,6 +196,31 @@
 
     .seating-guide[hidden] { display: none; }
 
+    .throw-charge {
+      position: fixed;
+      bottom: 52px;
+      left: 50%;
+      width: min(280px, calc(100vw - 48px));
+      height: 12px;
+      border: 2px solid #142126;
+      border-radius: 999px;
+      background: #142126a8;
+      box-shadow: 0 6px 24px #06101266;
+      transform: translateX(-50%);
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .throw-charge[hidden] { display: none; }
+
+    .throw-charge-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #d5f17e 0%, #e7a95a 68%, #d06b63 100%);
+      transition: width 40ms linear;
+    }
+
     .customer-bubble {
       position: fixed;
       z-index: 1;
@@ -479,6 +504,9 @@
     <span id="interaction-label"></span>
   </div>
   <div class="seating-guide" id="seating-guide" role="status" hidden></div>
+  <div class="throw-charge" id="throw-charge" role="progressbar" aria-label="投げる強さ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+    <div class="throw-charge-fill" id="throw-charge-fill"></div>
+  </div>
   <div class="customer-bubble" id="customer-bubble" hidden>案内待ち</div>
 
   <section class="game-overlay" id="game-overlay" aria-labelledby="overlay-title">
@@ -506,6 +534,8 @@
     <div class="control"><span>案内受付／テーブルへ案内</span><kbd>E</kbd></div>
     <div class="control"><span>注文／料理受取／配膳</span><kbd>E</kbd></div>
     <div class="control"><span>会計／片付け／皿の返却</span><kbd>E</kbd></div>
+    <div class="control"><span>料理／皿を長押しして投げる</span><kbd>F</kbd><span>／固定中マウス左（離すと投げる）</span></div>
+    <div class="control"><span>落ちた料理／皿を拾う</span><kbd>E</kbd></div>
     <div class="control"><span>一時停止／再開</span><kbd>P</kbd></div>
     <p class="hint" id="view-hint">画面クリックでマウス固定（Escで解除）。<br>file://の場合はlocalhost経由で起動してください。</p>
     <a class="editor-link" href="./avatar-editor.html">アバター編集ツール →</a>
@@ -1063,15 +1093,12 @@
         }))),
         kitchen: { id: "kitchen", x: 0, z: -10.25 },
         register: { id: "register", x: 5, z: -9.35 },
-        decorations: [-11.2, 11.2].flatMap(x => [-9.5, 10].map(z => ({
-          id: `D${x}_${z}`,
-          x,
-          z,
-        }))),
         customers: [],
         orders: [],
         carriedOrderId: null,
         carriedDirtyTableId: null,
+        thrownItems: [],
+        droppedItems: [],
         seating: { customerId: null, nextArrival: 0 },
       };
       const createMotionState = initialPose => ({
@@ -1135,13 +1162,6 @@
       const staticColliders = [
         { id: "kitchen", minX: -3.62, maxX: 3.62, minZ: -11.13, maxZ: -9.37 },
         { id: "register", minX: 4.1, maxX: 5.9, minZ: -10.0, maxZ: -8.55 },
-        ...gameData.decorations.map(decoration => ({
-          id: decoration.id,
-          minX: decoration.x - 1.05,
-          maxX: decoration.x + 1.05,
-          minZ: decoration.z - 1.05,
-          maxZ: decoration.z + 1.05,
-        })),
         ...gameData.tables.flatMap(table => [
           {
             id: `table-${table.id}`,
@@ -1192,6 +1212,8 @@
       const interactionGuide = document.querySelector("#interaction-guide");
       const interactionLabel = document.querySelector("#interaction-label");
       const seatingGuide = document.querySelector("#seating-guide");
+      const throwCharge = document.querySelector("#throw-charge");
+      const throwChargeFill = document.querySelector("#throw-charge-fill");
       const customerBubble = document.querySelector("#customer-bubble");
       const minimapCanvas = document.querySelector("#minimap");
       const minimapContext = minimapCanvas.getContext("2d");
@@ -1217,6 +1239,8 @@
       let entranceOpen = 0;
       let seatingNotice = "";
       let seatingNoticeUntil = 0;
+      let throwHoldStartedAt = null;
+      let mouseThrowHoldStartedAt = null;
       const springCamera = {
         position: [0, 1.15 + cameraDistance * Math.sin(cameraPitch), cameraDistance * Math.cos(cameraPitch)],
         positionVelocity: [0, 0, 0],
@@ -1238,6 +1262,14 @@
           handleServiceAction();
           return;
         }
+        if (event.code === "KeyF" && !event.repeat) {
+          throwHoldStartedAt = performance.now();
+          throwCharge.hidden = false;
+          throwChargeFill.style.width = "0%";
+          throwCharge.setAttribute("aria-valuenow", "0");
+          notifySeating("キーを離すと投げます");
+          return;
+        }
         if (event.code === "KeyH" && !event.repeat) {
           toggleHelpPanel();
           return;
@@ -1252,13 +1284,44 @@
           keys.add(event.code);
         }
       });
-      window.addEventListener("keyup", event => keys.delete(event.code));
-      window.addEventListener("blur", () => keys.clear());
+      window.addEventListener("keyup", event => {
+        if (event.code === "KeyF" && throwHoldStartedAt !== null) {
+          const heldSeconds = (performance.now() - throwHoldStartedAt) / 1000;
+          throwHoldStartedAt = null;
+          throwCharge.hidden = true;
+          throwHeldItem(heldSeconds);
+        }
+        keys.delete(event.code);
+      });
+      window.addEventListener("blur", () => {
+        keys.clear();
+        throwHoldStartedAt = null;
+        mouseThrowHoldStartedAt = null;
+        throwCharge.hidden = true;
+      });
 
       canvas.addEventListener("pointerdown", event => {
         if (document.pointerLockElement === canvas) return;
         dragging = true;
         previousPointer = [event.clientX, event.clientY];
+      });
+      canvas.addEventListener("mousedown", event => {
+        if (event.button === 0
+          && document.pointerLockElement === canvas
+          && gameState === "running") {
+          mouseThrowHoldStartedAt = performance.now();
+          throwCharge.hidden = false;
+          throwChargeFill.style.width = "0%";
+          throwCharge.setAttribute("aria-valuenow", "0");
+        }
+      });
+      document.addEventListener("mouseup", event => {
+        if (event.button === 0 && mouseThrowHoldStartedAt !== null) {
+          const heldSeconds = (performance.now() - mouseThrowHoldStartedAt) / 1000;
+          mouseThrowHoldStartedAt = null;
+          throwCharge.hidden = true;
+          throwHeldItem(heldSeconds);
+        }
       });
       document.addEventListener("pointermove", event => {
         const locked = document.pointerLockElement === canvas;
@@ -1334,6 +1397,11 @@
         gameState = state;
         keys.clear();
         dragging = false;
+        throwHoldStartedAt = null;
+        mouseThrowHoldStartedAt = null;
+        throwCharge.hidden = true;
+        throwChargeFill.style.width = "0%";
+        throwCharge.setAttribute("aria-valuenow", "0");
         interactionGuide.hidden = true;
         seatingGuide.hidden = state !== "running";
         customerBubble.hidden = true;
@@ -1404,8 +1472,177 @@
             - Math.hypot(player.x - b.object.x, player.z - b.object.z))[0] || null;
       }
 
+      function throwHeldItem(heldSeconds = 0) {
+        if (gameState !== "running") return;
+        const nearbyCustomer = gameData.customers
+          .filter(customer => ["waiting", "arriving", "walking", "walking_to_register", "leaving"].includes(customer.state)
+            && Math.hypot(player.x - customer.x, player.z - customer.z) <= 2.5)
+          .sort((a, b) => Math.hypot(player.x - a.x, player.z - a.z)
+            - Math.hypot(player.x - b.x, player.z - b.z))[0];
+        if (!gameData.carriedOrderId && !gameData.carriedDirtyTableId && nearbyCustomer) {
+          const charge = Math.max(0, Math.min(1, heldSeconds / 1.25));
+          const pitch = cameraPitch;
+          const horizontalSpeed = 4.2 + charge * 7.8;
+          const forwardX = -Math.sin(cameraYaw) * Math.cos(pitch);
+          const forwardZ = -Math.cos(cameraYaw) * Math.cos(pitch);
+          const forwardY = Math.sin(pitch);
+          nearbyCustomer.thrown = true;
+          gameData.thrownItems.push({
+            kind: "customer",
+            customerId: nearbyCustomer.id,
+            x: player.x + forwardX * 0.55,
+            y: 1.55,
+            z: player.z + forwardZ * 0.55,
+            velocityX: forwardX * horizontalSpeed,
+            velocityY: 2.8 + charge * 2.4 + forwardY * 1.8,
+            velocityZ: forwardZ * horizontalSpeed,
+            rotation: firstPerson ? cameraYaw + Math.PI : player.yaw,
+            age: 0,
+          });
+          notifySeating(`お客さん ${nearbyCustomer.id} を投げました`);
+          return;
+        }
+        if (!gameData.carriedOrderId && !gameData.carriedDirtyTableId) {
+          notifySeating("投げられる料理・皿・お客さんがありません");
+          return;
+        }
+        const charge = Math.max(0, Math.min(1, heldSeconds / 1.25));
+        const pitch = cameraPitch;
+        const horizontalSpeed = 4.2 + charge * 7.8;
+        const forwardX = -Math.sin(cameraYaw) * Math.cos(pitch);
+        const forwardZ = -Math.cos(cameraYaw) * Math.cos(pitch);
+        const forwardY = Math.sin(pitch);
+        const startYaw = firstPerson ? cameraYaw + Math.PI : player.yaw;
+        const item = {
+          kind: gameData.carriedOrderId ? "food" : "plate",
+          orderId: gameData.carriedOrderId,
+          tableId: gameData.carriedDirtyTableId,
+          x: player.x + forwardX * 0.55,
+          y: 1.55,
+          z: player.z + forwardZ * 0.55,
+          velocityX: forwardX * horizontalSpeed,
+          velocityY: 2.8 + charge * 2.4 + forwardY * 1.8,
+          velocityZ: forwardZ * horizontalSpeed,
+          rotation: startYaw,
+          age: 0,
+        };
+        gameData.thrownItems.push(item);
+        gameData.carriedOrderId = null;
+        gameData.carriedDirtyTableId = null;
+        notifySeating(item.kind === "food" ? "料理を投げました" : "皿を投げました");
+      }
+
+      function completeThrownItem(item) {
+        if (item.kind === "food") {
+          const order = gameData.orders.find(candidate => candidate.id === item.orderId);
+          const table = order
+            ? gameData.tables.find(candidate => candidate.id === order.tableId)
+            : null;
+          const customer = table
+            ? gameData.customers.find(candidate =>
+              candidate.id === table.customerId && candidate.state === "waiting_food")
+            : null;
+          if (!order || !table || !customer) return false;
+          order.state = "served";
+          customer.state = "eating";
+          customer.eatingRemaining = 12;
+          table.plates = true;
+          playPlayerAction("serve", 1.4);
+          notifySeating(`テーブル ${table.id} に料理を投げて配膳しました`);
+          return true;
+        }
+
+        const table = gameData.tables.find(candidate => candidate.id === item.tableId);
+        if (!table) return false;
+        table.state = "available";
+        table.customerId = null;
+        table.plates = false;
+        notifySeating(`テーブル ${table.id} の皿を投げて片付けました`);
+        return true;
+      }
+
+      function updateThrownItems(deltaTime) {
+        for (const item of [...gameData.thrownItems]) {
+          item.age += deltaTime;
+          item.velocityY -= 9.8 * deltaTime;
+          item.x += item.velocityX * deltaTime;
+          item.y += item.velocityY * deltaTime;
+          item.z += item.velocityZ * deltaTime;
+          item.rotation += deltaTime * 5;
+
+          if (item.kind === "food") {
+            const order = gameData.orders.find(candidate => candidate.id === item.orderId);
+            if (order) {
+              const table = gameData.tables.find(candidate => candidate.id === order.tableId);
+              if (table
+                && Math.hypot(item.x - table.x, item.z - table.z) <= 1.15
+                && item.y <= 1.05
+                && item.velocityY < 0) {
+                if (completeThrownItem(item)) {
+                  gameData.thrownItems.splice(gameData.thrownItems.indexOf(item), 1);
+                }
+                continue;
+              }
+            }
+          } else if (item.kind === "plate"
+            && Math.hypot(item.x - gameData.kitchen.x, item.z - gameData.kitchen.z) <= 1.6
+            && item.y <= 1.35
+            && item.velocityY < 0) {
+            if (completeThrownItem(item)) {
+              gameData.thrownItems.splice(gameData.thrownItems.indexOf(item), 1);
+            }
+            continue;
+          }
+
+          if (item.y <= 0.12) {
+            item.y = 0.12;
+            gameData.droppedItems.push({
+              kind: item.kind,
+              orderId: item.orderId,
+              tableId: item.tableId,
+              x: item.x,
+              y: item.y,
+              z: item.z,
+              rotation: item.rotation,
+            });
+            gameData.thrownItems.splice(gameData.thrownItems.indexOf(item), 1);
+            notifySeating(item.kind === "food"
+              ? "料理が床に落ちました。近づいてEキーで拾えます"
+              : "皿が床に落ちました。近づいてEキーで拾えます");
+          }
+        }
+      }
+
       function handleServiceAction() {
         if (gameState !== "running") return;
+        const droppedItem = gameData.droppedItems
+          .map(item => ({ item, distance: Math.hypot(player.x - item.x, player.z - item.z) }))
+          .filter(candidate => candidate.distance <= 1.35)
+          .sort((a, b) => a.distance - b.distance)[0]?.item;
+        if (droppedItem) {
+          if (gameData.carriedOrderId || gameData.carriedDirtyTableId) {
+            notifySeating("手持ちの料理・皿を先に片付けてください");
+            return;
+          }
+          if (droppedItem.kind === "food") {
+            const order = gameData.orders.find(order => order.id === droppedItem.orderId);
+            if (order) {
+              order.state = "carrying";
+              gameData.carriedOrderId = droppedItem.orderId;
+            }
+          } else {
+            const table = gameData.tables.find(table => table.id === droppedItem.tableId);
+            if (table) {
+              table.plates = false;
+              gameData.carriedDirtyTableId = droppedItem.tableId;
+            }
+          }
+          gameData.droppedItems.splice(gameData.droppedItems.indexOf(droppedItem), 1);
+          notifySeating(droppedItem.kind === "food"
+            ? "落ちた料理を拾いました"
+            : "落ちた皿を拾いました");
+          return;
+        }
         if (gameData.seating.customerId) {
           handleSeatingAction();
           return;
@@ -1698,8 +1935,8 @@
         if (seatingGuide.textContent !== guide) seatingGuide.textContent = guide;
         if (seatingNoticeUntil <= gameData.business.elapsed && !selected) {
           const action = getServiceTarget();
-          seatingGuide.textContent = carried ? `テーブル ${carried.tableId} に料理を運び、Eキーで配膳`
-            : gameData.carriedDirtyTableId ? `使用済みの皿を厨房へ運び、Eキーで返却`
+          seatingGuide.textContent = carried ? `テーブル ${carried.tableId} に料理を運び、Eキーで配膳／Fキー長押しで投げる`
+            : gameData.carriedDirtyTableId ? `使用済みの皿を厨房へ運び、Eキーで返却／Fキー長押しで投げる`
             : action?.type === "kitchen" ? "E: 厨房で完成した料理を受け取る"
             : action?.type === "register" ? "E: レジで支払いを受ける"
             : action?.type === "table" && action.object.state === "dirty"
@@ -1786,12 +2023,6 @@
               maximum: [table.x + 0.55, 1.2, table.z + 1.98],
             },
           ]),
-          ...gameData.decorations.map(decoration => ({
-            type: "decoration",
-            object: decoration,
-            minimum: [decoration.x - 0.78, 0, decoration.z - 0.78],
-            maximum: [decoration.x + 0.78, 1.95, decoration.z + 0.78],
-          })),
           {
             type: "kitchen",
             object: gameData.kitchen,
@@ -1824,8 +2055,6 @@
             ? `お客さん ${customer.id}: ${customerStates[customer.state]}`
             : activeTarget.type === "table"
             ? `テーブル ${activeTarget.object.id}: ${customer ? customerStates[customer.state] : tableStates[activeTarget.object.state]}`
-            : activeTarget.type === "decoration"
-            ? `飾り ${activeTarget.object.id}`
             : activeTarget.type === "register"
             ? gameData.customers.some(customer => customer.state === "paying")
               ? "レジ: 支払いを受ける"
@@ -1843,8 +2072,8 @@
         modeToggle.setAttribute("aria-pressed", String(firstPerson));
         canvas.setAttribute("aria-label", `${firstPerson ? "一人称" : "三人称"}視点のレストランホールゲーム`);
         viewHint.innerHTML = firstPerson
-          ? "画面クリックでマウス固定。<br>Vキーで視点切替、PキーまたはEscで一時停止。"
-          : "画面クリックでマウス固定。<br>PキーまたはEscで一時停止。file://はlocalhost経由で起動。";
+          ? "画面クリックでマウス固定。<br>Fキー／マウス左を長押し、離すと投げる。"
+          : "画面クリックでマウス固定。<br>Fキーを長押し、離すと投げる。";
       }
       updateViewControls();
 
@@ -1974,14 +2203,6 @@
           }
         }
 
-        for (const decoration of gameData.decorations) {
-          const { x, z } = decoration;
-          modelHighlight = isHovered("decoration", decoration);
-          box(x, 0.36, z, 0.58, 0.36, 0.58, [0.36, 0.25, 0.19]);
-          box(x, 0.85, z, 0.43, 0.65, 0.43, [0.22, 0.35, 0.27]);
-          sphereAt(x, 1.65, z, 0.78, 0.72, 0.78, [0.24, 0.40, 0.29]);
-          modelHighlight = false;
-        }
       }
 
       function updateCustomerBubble(viewProjection) {
@@ -2065,39 +2286,44 @@
         }
       }
 
-      function drawFoodPart(meshName, origin, offset, scale, color, angle = 0, size = 1) {
+      function drawFoodPart(meshName, origin, offset, scale, color, angle = 0, size = 1, yaw = 0) {
+        const cosYaw = Math.cos(yaw);
+        const sinYaw = Math.sin(yaw);
+        const offsetX = offset[0] * cosYaw + offset[2] * sinYaw;
+        const offsetZ = -offset[0] * sinYaw + offset[2] * cosYaw;
         const transform = multiply(
           multiply(
             translation(
-              origin[0] + offset[0] * size,
+              origin[0] + offsetX * size,
               origin[1] + offset[1] * size,
-              origin[2] + offset[2] * size,
+              origin[2] + offsetZ * size,
             ),
-            rotationZ(angle),
+            rotationY(yaw),
           ),
-          scaling(scale[0] * size, scale[1] * size, scale[2] * size),
+          multiply(rotationZ(angle), scaling(scale[0] * size, scale[1] * size, scale[2] * size)),
         );
         draw(meshName === "cylinder" ? cylinder : meshName === "cube" ? cube : sphere, transform, color);
       }
 
-      function drawPlateModel(position, size = 1, isCupSaucer = false) {
+      function drawPlateModel(position, size = 1, isCupSaucer = false, yaw = 0) {
         const plateScale = isCupSaucer ? [0.24, 0.025, 0.22] : [0.42, 0.035, 0.32];
         draw(
           sphere,
           modelMatrix(
             [position[0], position[1] + 0.025 * size, position[2]],
             plateScale.map(component => component * size),
+            yaw,
           ),
           [0.95, 0.93, 0.85],
         );
       }
 
-      function drawFoodModel(dishId, position, size = 1) {
+      function drawFoodModel(dishId, position, size = 1, yaw = 0) {
         const item = menuItems.find(menuItem => menuItem.id === dishId);
         if (!item) throw new Error(`Unknown menu dish: ${dishId}`);
         const part = (mesh, ox, oy, oz, sx, sy, sz, color, angle = 0) =>
-          drawFoodPart(mesh, position, [ox, oy, oz], [sx, sy, sz], color, angle, size);
-        drawPlateModel(position, size, dishId === "coffee");
+          drawFoodPart(mesh, position, [ox, oy, oz], [sx, sy, sz], color, angle, size, yaw);
+        drawPlateModel(position, size, dishId === "coffee", yaw);
 
         if (dishId === "omurice") {
           part("sphere", 0, 0.12, 0, 0.23, 0.10, 0.15, [0.87, 0.57, 0.23]);
@@ -2138,6 +2364,19 @@
           part("cylinder", 0, 0.12, 0, 0.12, 0.10, 0.12, [0.92, 0.88, 0.77]);
           part("sphere", 0, 0.22, 0, 0.095, 0.018, 0.095, [0.27, 0.15, 0.09]);
           part("sphere", 0.13, 0.12, 0, 0.045, 0.06, 0.03, [0.92, 0.88, 0.77]);
+        }
+      }
+
+      function drawThrownAndDroppedItems() {
+        for (const item of [...gameData.thrownItems, ...gameData.droppedItems]) {
+          if (item.kind === "food") {
+            const order = gameData.orders.find(candidate => candidate.id === item.orderId);
+            if (order) {
+              drawFoodModel(order.dishId, [item.x, item.y, item.z], 0.6, item.rotation);
+            }
+          } else {
+            drawPlateModel([item.x, item.y, item.z], 0.6, false, item.rotation);
+          }
         }
       }
 
@@ -2338,6 +2577,15 @@
         previousFrame = timestamp;
         const deltaTime = gameState === "running" ? frameDelta : 0;
         updateSeating(deltaTime);
+        updateThrownItems(deltaTime);
+        const chargeStartedAt = throwHoldStartedAt ?? mouseThrowHoldStartedAt;
+        if (chargeStartedAt !== null && gameState === "running") {
+          const heldSeconds = (performance.now() - chargeStartedAt) / 1000;
+          const charge = Math.max(0, Math.min(1, heldSeconds / 1.25));
+          const chargePercent = Math.round(charge * 100);
+          throwChargeFill.style.width = `${chargePercent}%`;
+          throwCharge.setAttribute("aria-valuenow", String(chargePercent));
+        }
 
         const forwardInput = Number(keys.has("KeyW") || keys.has("ArrowUp"))
           - Number(keys.has("KeyS") || keys.has("ArrowDown"));
@@ -2409,20 +2657,22 @@
         draw(grid, identity(), [0.54, 0.51, 0.44]);
         drawRestaurant();
         drawCustomers(deltaTime);
+        drawThrownAndDroppedItems();
 
         if (!firstPerson) {
           drawAvatar(playerAvatar, playerFrame, [player.x, 0, player.z], player.yaw, "standing");
         }
+        const visualPlayerYaw = firstPerson ? cameraYaw + Math.PI : player.yaw;
         const carryPosition = [
-          player.x + Math.sin(player.yaw) * 0.42,
-          1.18,
-          player.z + Math.cos(player.yaw) * 0.42,
+          player.x + Math.sin(visualPlayerYaw) * 0.42,
+          firstPerson ? 1.42 : 1.18,
+          player.z + Math.cos(visualPlayerYaw) * 0.42,
         ];
         const carriedOrder = gameData.orders.find(order => order.id === gameData.carriedOrderId);
         if (carriedOrder) {
-          drawFoodModel(carriedOrder.dishId, carryPosition, 0.6);
+          drawFoodModel(carriedOrder.dishId, carryPosition, 0.6, visualPlayerYaw);
         } else if (gameData.carriedDirtyTableId) {
-          drawPlateModel(carryPosition, 0.6);
+          drawPlateModel(carryPosition, 0.6, false, visualPlayerYaw);
         }
 
         requestAnimationFrame(render);
