@@ -7,7 +7,21 @@
 - `avatar-animation.js`: 時間を進め、クリップから姿勢パラメーターを返す。ブラウザーの `window.KaedeAvatarAnimation` として公開。
 - `avatar-model.js`: 外見と姿勢パラメーターから描画パーツを生成する。`window.KaedeAvatarModel` として公開。
 - `avatar-editor-3d.js` と `avatar-editor.html`: モーションを試すプレビュー。保存した外見設定を使って確認できる。
-- `index.html`: 現時点ではプレイヤーの歩行に既存の `animationTime` を使い、お客さんは仮の形状で描画している。クリップによるプレイヤー／お客さんの描画は未接続。
+- `index.html`: プレイヤーとお客さんの両方をクリップで描画済み。`createMotionState` でキャラクターごとにコントローラーを持ち、`setMotionClip` で状態変化時だけクリップを切り替え、`drawAvatar` が `parts()` の結果を描画する（`hair-long` と `face` を含む）。保存した外見は `kaede-dining-avatars-v1` から読み込み、プレイヤー・お客さんの両方に反映される。
+
+現在の状態とクリップの対応は次のとおり。変更する場合は `customerMotionClip` / `render` 内のプレイヤー用クリップ選択を参照する。
+
+| 対象 | ゲーム状態 | クリップ |
+|---|---|---|
+| お客さん | `arriving` / `walking` / `walking_to_register` / `leaving` | `walk` |
+| お客さん | `waiting_order` | `call` |
+| お客さん | `eating` | `eat` |
+| お客さん | `waiting_payment` | `bill` |
+| お客さん | `waiting` / `waiting_food` / `paying` | なし（姿勢のみ） |
+| プレイヤー | 移動中（手持ちなし／あり） | `walk` / `carry` |
+| プレイヤー | 配膳・片付けの操作直後 | `serve` / `clean`（`playPlayerAction` で一定時間） |
+
+`listen`、`impatient`、`sit-stand`、`service` はゲーム本編では未使用で、編集画面のプレビューのみで確認できる。
 
 モーションはモデル内の姿勢だけを変える。キャラクターのワールド座標・向き・経路、テーブルの占有、注文、待ち時間などはゲームロジック側が管理する。アニメーションの完了を、ゲーム上の接客完了として扱わない。
 
@@ -77,7 +91,7 @@ function renderAvatar(avatar, deltaSeconds, basePose) {
 - `update(deltaSeconds, { pose })` の姿勢は、クリップ停止中の目標姿勢。クリップ再生中はクリップ側の姿勢が優先される。返り値は `stride`、`sitProgress`（0〜1）、`action`、`actionProgress`、`label`、`playing`、`completed`。
 - 着席／立ち上がりをゲーム状態に合わせて一方向に行うときは、`sit-stand` を使わず `stop()` 後に `pose` を目的の姿勢に変え、以後も毎フレーム `update()` する。`sit-stand` は両方向にループする。
 - `update` は1回あたりの時間を最大 `0.05` 秒に制限する。秒単位で呼び、停止中は `deltaSeconds = 0` とする。`service` の完了後に再生したい場合は、状態遷移時または明示的な再生要求時に改めて `play()` する。
-- 歩行中の `stride` はクリップから出力される。既存の `animationTime` による歩行と二重適用しない。壁に阻まれた場合の歩行表現などは、実際の移動状態に応じて統合側で判断する。
+- 歩行中の `stride` はクリップから出力される。別途 `Math.sin(時間)` などで歩行を計算して二重適用しない。壁に阻まれた場合の歩行表現などは、実際の移動状態に応じて統合側で判断する。
 - `impatient` をいつ再生するか（待ち時間の閾値を含む）はゲームロジック側の決定事項。既存の `call` から自動では切り替わらない。
 - 状態からクリップへの対応、クリップ変更、着席姿勢、キャラクターの生成・退店時のコントローラー破棄は統合側で管理する。各キャラクターの `update` は同じフレーム内で一度だけ行う。
 
@@ -93,3 +107,4 @@ function renderAvatar(avatar, deltaSeconds, basePose) {
 - ゲーム内で複数の客のアニメーションが独立し、接客状態に沿って切り替わる。呼び出し・待ち・配膳・退店の状態遷移はモーションの再生に依存しない。
 - ポーズ切替と一時停止・再開、障害物への移動、既存の操作・カメラ・当たり判定が維持される。
 - `node --test tests/avatar-model.test.js` で着席・立ち上がり中の腕の回転と関節位置の回帰テストを実行する。統合側の既存テストも必要に応じて実行する。
+- `index.html` をブラウザーで開き、コンソールにエラーがないこと、「ゲーム開始」後に移動・操作ができることを確認する。マージ後はコンフリクトマーカー（`<<<<<<<` / `=======` / `>>>>>>>`）が残っていないことも確認する。
